@@ -83,7 +83,7 @@ const TvDetailsSidebar = memo(function TvDetailsSidebarComponent({
     const defaultPlayLabel = playItem?.UserData?.PlaybackPositionTicks ? translate('ButtonResume') : translate('Play');
     const playLabel = customPlayLabel ?? defaultPlayLabel;
     const genres = titleItem.Genres?.slice(0, 2).join(', ');
-    const metaSummary = [genres, getEndsAtLabel(playItem, isSeasonMode, translate)].filter(Boolean).join(' · ');
+    const endsAtLabel = getEndsAtLabel(playItem, isSeasonMode, translate);
     const favoriteLabel = getFavoriteLabel(translate, isFavorite);
     const playedLabel = getPlayedLabel(translate, isPlayed);
     const hasUserActions = !isSeasonMode && Boolean(onShowMediaInfo || (onToggleFavorite && canFavorite) || (onTogglePlayed && canMarkPlayed));
@@ -115,8 +115,9 @@ const TvDetailsSidebar = memo(function TvDetailsSidebarComponent({
                                         {titleItem.CommunityRating.toFixed(1)}
                                     </span>
                                 )}
-                                {metaSummary && <span>{metaSummary}</span>}
+                                {genres && <span>{genres}</span>}
                             </div>
+                            {endsAtLabel && <p className='tv-details-ends-at'>{endsAtLabel}</p>}
                             {titleItem.Overview && <p className='tv-details-overview'>{titleItem.Overview}</p>}
                         </>
                     )}

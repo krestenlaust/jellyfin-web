@@ -157,7 +157,7 @@
     display: flex;
     box-sizing: border-box;
     flex-direction: column;
-    justify-content: flex-end;
+    justify-content: flex-start;
     min-height: 100%;
     padding: clamp(2.5rem, 9vh, 5rem) clamp(1.5rem, 2.5vw, 3rem) clamp(2rem, 5vh, 3.5rem) clamp(2.5rem, 3vw, 4rem);
     animation: tv-details-sidebar-in 280ms ease-out both;
@@ -175,6 +175,11 @@
 
 .tv-details-sidebar-header {
     flex: 0 0 auto;
+    margin-top: auto;
+}
+
+.tv-season-sidebar .tv-details-sidebar-header {
+    margin-top: 0;
 }
 
 .tv-details-sidebar-header h1 {
@@ -215,11 +220,17 @@
     padding-left: 0.85rem;
 }
 
+.tv-details-ends-at {
+    margin: 0.5rem 0 0;
+    color: var(--tv-muted);
+    font-size: clamp(0.85rem, 0.95vw, 1rem);
+}
+
 .tv-details-overview {
     display: -webkit-box;
     max-width: 56ch;
     overflow: hidden;
-    margin: 1rem 0 0;
+    margin: 0.75rem 0 0;
     color: #d5d5db;
     font-size: clamp(0.95rem, 1.05vw, 1.1rem);
     line-height: 1.5;
@@ -1033,6 +1044,89 @@
     .tv-details-backdrop,
     .tv-details-sidebar-content {
         animation: none;
+    }
+}
+
+@media (max-height: 850px) {
+    .tv-details-sidebar-content {
+        padding-top: clamp(1.25rem, 5vh, 2.5rem);
+        padding-bottom: clamp(1rem, 3vh, 1.75rem);
+    }
+
+    .tv-details-sidebar-header h1 {
+        font-size: clamp(1.6rem, 2.6vw, 2.6rem);
+    }
+
+    .tv-details-meta {
+        margin-top: 0.75rem;
+        font-size: clamp(0.85rem, 0.95vw, 0.95rem);
+    }
+
+    .tv-details-ends-at {
+        margin-top: 0.35rem;
+    }
+
+    .tv-details-overview {
+        font-size: clamp(0.9rem, 0.95vw, 1rem);
+        margin-top: 0.6rem;
+        -webkit-line-clamp: 3;
+    }
+
+    .tv-user-actions {
+        margin-top: 0.75rem;
+    }
+
+    .tv-details-nav {
+        gap: 0.4rem;
+        margin-top: 0.5rem;
+    }
+
+    .tv-nav-button {
+        min-height: 42px;
+        padding: 0.55rem 0.75rem;
+        font-size: 0.9rem;
+    }
+
+    .tv-icon-button {
+        width: 42px;
+        min-height: 42px;
+    }
+}
+
+@media (max-height: 660px) {
+    .tv-details-sidebar-content {
+        padding-top: 1.1rem;
+        padding-bottom: 0.9rem;
+    }
+
+    .tv-details-sidebar-header h1 {
+        font-size: clamp(1.4rem, 2.2vw, 2rem);
+    }
+
+    .tv-details-meta {
+        margin-top: 0.5rem;
+    }
+
+    .tv-details-overview {
+        display: none;
+    }
+
+    .tv-user-actions {
+        margin-top: 0.55rem;
+    }
+
+    .tv-details-nav {
+        gap: 0.35rem;
+        margin-top: 0.4rem;
+    }
+
+    .tv-nav-button {
+        min-height: 40px;
+    }
+
+    .tv-icon-button {
+        width: 40px;
+        min-height: 40px;
     }
 }
 

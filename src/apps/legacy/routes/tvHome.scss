@@ -121,9 +121,12 @@
     display: none;
 }
 
+.layout-tv .page {
+    padding-bottom: 0 !important;
+}
+
 .tv-home-page {
     overflow: hidden;
-    padding-bottom: 0 !important;
 }
 
 .tv-home {
