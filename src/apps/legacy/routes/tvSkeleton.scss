@@ -1,0 +1,139 @@
+.tv-skeleton {
+    position: relative;
+    overflow: hidden;
+    border-radius: 6px;
+    background: #1c1c22;
+}
+
+.tv-skeleton::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 7%), transparent);
+    transform: translateX(-100%);
+    animation: tv-skeleton-sweep 1.4s ease-in-out infinite;
+    content: '';
+}
+
+@keyframes tv-skeleton-sweep {
+    to {
+        transform: translateX(100%);
+    }
+}
+
+.tv-skeleton-hero {
+    display: flex;
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    padding: 1rem 3vw;
+}
+
+.tv-skeleton-hero-title {
+    width: min(420px, 55%);
+    height: clamp(1.8rem, 3vw, 2.6rem);
+}
+
+.tv-skeleton-line {
+    width: min(560px, 75%);
+    height: 0.95rem;
+}
+
+.tv-skeleton-line-short {
+    width: min(320px, 45%);
+    height: 0.75rem;
+}
+
+.tv-skeleton-buttons {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.tv-skeleton-button {
+    width: 9rem;
+    height: 2.75rem;
+    border-radius: 4px;
+}
+
+.tv-skeleton-row-title {
+    width: 10rem;
+    height: 1.1rem;
+}
+
+.tv-skeleton-cards {
+    display: flex;
+    gap: 1rem;
+    overflow: hidden;
+    padding: 0.5rem 3vw 0;
+}
+
+.tv-skeleton-card {
+    flex: 0 0 var(--tv-card-width, clamp(200px, 22vw, 380px));
+    aspect-ratio: 16 / 9;
+}
+
+.tv-skeleton-poster-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(clamp(140px, 10.5vw, 200px), 1fr));
+    gap: 1.25rem 1rem;
+}
+
+.tv-skeleton-poster {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+}
+
+.tv-skeleton-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-width: 1100px;
+}
+
+.tv-skeleton-list-item {
+    display: grid;
+    grid-template-columns: minmax(160px, 28%) minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+}
+
+.tv-skeleton-list-image {
+    aspect-ratio: 16 / 9;
+}
+
+.tv-skeleton-list-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.tv-skeleton-sidebar-title {
+    width: min(300px, 80%);
+    height: clamp(1.8rem, 3vw, 2.4rem);
+    margin-bottom: 0.75rem;
+}
+
+.tv-skeleton-sidebar-overview {
+    width: 90%;
+    height: 3.6rem;
+    margin: 0.75rem 0;
+}
+
+.tv-skeleton-sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+}
+
+.tv-skeleton-sidebar-button {
+    width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tv-skeleton::after {
+        animation: none;
+    }
+}
