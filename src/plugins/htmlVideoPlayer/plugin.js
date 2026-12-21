@@ -173,11 +173,56 @@ function getTextTrackUrl(track, item, format) {
     }
 
     let url = playbackManager.getSubtitleUrl(track, item.ServerId);
-    if (format) {
+    if (format && !track.IsExternalUrl) {
         url = url.replace('.vtt', format);
     }
 
     return url;
+}
+
+function parseVttTimestamp(value) {
+    const match = /^(?:(\d+):)?(\d{2}):(\d{2})\.(\d{3})$/.exec(value.trim());
+    if (!match) {
+        return null;
+    }
+
+    const [, hours = '0', minutes, seconds, millis] = match;
+    return ((Number(hours) * 60 + Number(minutes)) * 60 + Number(seconds)) * 10000000 + Number(millis) * 10000;
+}
+
+function parseVttTrackEvents(text) {
+    const events = [];
+    const blocks = text.replace(/^\uFEFF/, '').split(/\r?\n\r?\n+/);
+    for (const block of blocks) {
+        const lines = block.split(/\r?\n/);
+        const timingIndex = lines.findIndex(line => line.includes('-->'));
+        if (timingIndex === -1) {
+            continue;
+        }
+
+        const [startRaw, endRaw] = lines[timingIndex].split('-->');
+        const start = parseVttTimestamp(startRaw);
+        const end = parseVttTimestamp((endRaw || '').trim().split(/\s+/)[0]);
+        if (start === null || end === null) {
+            continue;
+        }
+
+        const cueText = lines.slice(timingIndex + 1)
+            .join('\n')
+            .replace(/<[\d:.]+>/g, '')
+            .trim();
+        if (!cueText) {
+            continue;
+        }
+
+        events.push({
+            StartPositionTicks: start,
+            EndPositionTicks: end,
+            Text: cueText
+        });
+    }
+
+    return events;
 }
 
 function getSubtitleFileNameHint(track) {
@@ -570,6 +615,8 @@ export class HtmlVideoPlayer {
                 maxBufferLength,
                 maxMaxBufferLength: maxBufferLength,
                 videoPreference: { preferHDR: true },
+                // Subtitles are managed by the player from MediaStreams, not from manifest tracks
+                renderTextTracksNatively: false,
                 xhrSetup(xhr) {
                     xhr.withCredentials = includeCorsCredentials;
                 }
@@ -1334,7 +1381,11 @@ export class HtmlVideoPlayer {
             const response = await fetch(getTextTrackUrl(track, item, '.js'));
 
             if (!response.ok) {
-                throw new Error(response);
+                throw new Error(`Failed to fetch subtitles for track ${track.Index}: ${response.status} ${response.statusText}`);
+            }
+
+            if (track.IsExternalUrl) {
+                return { TrackEvents: parseVttTrackEvents(await response.text()) };
             }
 
             return response.json();
@@ -1572,6 +1623,8 @@ export class HtmlVideoPlayer {
                 this.setSubtitleAppearance(subtitlesContainer, this.#videoSecondarySubtitlesElem);
                 this.#currentSecondaryTrackEvents = subtitleData.TrackEvents;
             }
+        }).catch((error) => {
+            console.error('Error fetching subtitles', error);
         });
     }
 
@@ -1687,6 +1740,8 @@ export class HtmlVideoPlayer {
             }
 
             trackElement.mode = 'showing';
+        }).catch((error) => {
+            console.error('Error fetching subtitles', error);
         });
     }
 
