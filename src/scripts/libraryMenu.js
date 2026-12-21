@@ -519,7 +519,12 @@ function getTopParentId() {
 }
 
 function onMainDrawerClick(e) {
-    if (dom.parentWithTag(e.target, 'A')) {
+    const anchor = dom.parentWithTag(e.target, 'A');
+    if (anchor) {
+        if (anchor.getAttribute?.('href') === '#/home') {
+            e.preventDefault();
+            appRouter.goHome();
+        }
         setTimeout(closeMainDrawer, 30);
     }
 }

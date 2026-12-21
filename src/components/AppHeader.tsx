@@ -1,37 +1,16 @@
 import React, { type FC, useEffect, useRef } from 'react';
 
 import layoutManager from 'components/layoutManager';
+import { closeTvDrawer, focusWithoutScroll, forgetTvDrawerFocus, getTvDrawerReturnFocus, openTvDrawer } from 'components/tvDrawer';
 import globalize from 'lib/globalize';
 
 interface AppHeaderParams {
     isHidden?: boolean
 }
 
-function focusWithoutScroll(element: HTMLElement) {
-    try {
-        element.focus({ preventScroll: true });
-    } catch {
-        element.focus();
-    }
-}
-
-function openTvDrawer() {
-    const drawer = document.querySelector<HTMLElement>('.mainDrawer');
-    const firstOption = drawer?.querySelector<HTMLElement>('.navMenuOption');
-    if (!drawer || !firstOption) return false;
-    drawer.classList.add('tv-nav-open');
-    focusWithoutScroll(firstOption);
-    return true;
-}
-
-function closeTvDrawer(restoreFocus?: HTMLElement | null) {
-    document.querySelector<HTMLElement>('.mainDrawer')?.classList.remove('tv-nav-open');
-    if (restoreFocus && document.contains(restoreFocus)) {
-        focusWithoutScroll(restoreFocus);
-    }
-}
-
 function hasFocusableToLeft(active: HTMLElement) {
+    if (active.closest('.tv-user-actions')) return false;
+
     const activeRect = active.getBoundingClientRect();
     const candidates = document.querySelectorAll<HTMLElement>('button, select, input, a[href], [tabindex]:not([tabindex="-1"])');
 
@@ -47,10 +26,11 @@ function hasFocusableToLeft(active: HTMLElement) {
 
         const rect = candidate.getBoundingClientRect();
         if (rect.width === 0 || rect.height === 0) return false;
+        if (rect.right > activeRect.left + 2) return false;
 
-        return rect.right <= activeRect.left + 2
-            && rect.bottom > activeRect.top + 2
-            && rect.top < activeRect.bottom - 2;
+        const inDetailsSidebar = Boolean(candidate.closest('.tv-details-sidebar'));
+        return inDetailsSidebar
+            || (rect.bottom > activeRect.top + 2 && rect.top < activeRect.bottom - 2);
     });
 }
 
@@ -82,9 +62,9 @@ function handleIndicatorKeyDown(
         event.preventDefault();
         event.stopPropagation();
         returnFocus.current = lastContentFocus.current;
-        openTvDrawer();
+        openTvDrawer(lastContentFocus.current);
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
-        const target = returnFocus.current ?? lastContentFocus.current;
+        const target = returnFocus.current ?? getTvDrawerReturnFocus() ?? lastContentFocus.current;
         if (!target) return true;
         event.preventDefault();
         event.stopPropagation();
@@ -110,7 +90,7 @@ function handleContentKeyDown(
     event.preventDefault();
     event.stopPropagation();
     returnFocus.current = active;
-    openTvDrawer();
+    openTvDrawer(active);
 }
 
 const AppHeader: FC<AppHeaderParams> = ({
@@ -147,6 +127,8 @@ const AppHeader: FC<AppHeaderParams> = ({
         const onFocusOut = (event: FocusEvent) => {
             if (!drawer.contains(event.relatedTarget as Node | null)) {
                 drawer.classList.remove('tv-nav-open');
+                returnFocus.current = null;
+                forgetTvDrawerFocus();
             }
         };
 
@@ -189,7 +171,7 @@ const AppHeader: FC<AppHeaderParams> = ({
                     title={globalize.translate('Menu')}
                     onClick={() => {
                         returnFocus.current = lastContentFocus.current;
-                        openTvDrawer();
+                        openTvDrawer(lastContentFocus.current);
                     }}
                 >
                     <span className='material-icons' aria-hidden='true'>menu</span>

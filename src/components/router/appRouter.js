@@ -101,9 +101,12 @@ class AppRouter {
 
         path = path.replace(this.baseUrl(), '');
 
-        // can't use this with home right now due to the back menu
+        if (path === '/home' || path.startsWith('/home?')) {
+            return this.showHome(path, options);
+        }
+
         const currentPath = history.location.pathname + history.location.search;
-        if (currentPath === path && path !== '/home') {
+        if (currentPath === path) {
             loading.hide();
             return Promise.resolve();
         }
@@ -120,6 +123,47 @@ class AppRouter {
             }, 0);
         });
 
+        return this.promiseShow;
+    }
+
+    async showHome(path, options) {
+        const currentPath = history.location.pathname + history.location.search;
+        const historyIdx = window.history.state?.idx;
+
+        if (typeof historyIdx !== 'number' || historyIdx <= 0) {
+            if (currentPath === path) {
+                return Promise.resolve();
+            }
+
+            this.promiseShow = new Promise((resolve) => {
+                this.resolveOnNextShow = resolve;
+                setTimeout(() => history.replace(path, options), 0);
+            });
+            return this.promiseShow;
+        }
+
+        this.promiseShow = new Promise((resolve) => {
+            this.resolveOnNextShow = resolve;
+            let settled = false;
+
+            const settle = () => {
+                if (settled) return;
+                settled = true;
+                window.removeEventListener('popstate', onPopstate);
+                const atPath = history.location.pathname + history.location.search === path;
+                if (atPath) {
+                    this.onViewShow();
+                } else {
+                    history.replace(path, options);
+                    setTimeout(() => this.onViewShow(), 50);
+                }
+            };
+            const onPopstate = () => setTimeout(settle, 0);
+
+            window.addEventListener('popstate', onPopstate);
+            setTimeout(settle, 250);
+            window.history.go(-historyIdx);
+        });
         return this.promiseShow;
     }
 
@@ -149,6 +193,11 @@ class AppRouter {
             || (path === '/tvdetails' && params.has('seasonId'));
         if (layoutManager.tv && isSeasonOverlay) {
             return true;
+        }
+
+        const historyIdx = window.history.state?.idx;
+        if (typeof historyIdx === 'number') {
+            return historyIdx > 0;
         }
 
         if (

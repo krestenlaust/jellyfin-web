@@ -2,6 +2,8 @@ import { appHost } from 'components/apphost';
 import focusManager from 'components/focusManager';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { appRouter } from 'components/router/appRouter';
+import { closeTvDrawer, isTvDrawerOpen, openTvDrawer } from 'components/tvDrawer';
+import layoutManager from 'components/layoutManager';
 import { AppFeature } from 'constants/appFeature';
 import dom from 'utils/dom';
 
@@ -116,9 +118,16 @@ export function handleCommand(commandName, options) {
             appRouter.showSettings();
         },
         'back': () => {
+            if (isTvDrawerOpen()) {
+                closeTvDrawer();
+                return;
+            }
             if (appRouter.canGoBack()) {
                 appRouter.back();
-            } else if (appHost.supports(AppFeature.Exit)) {
+                return;
+            }
+            if (layoutManager.tv && openTvDrawer()) return;
+            if (appHost.supports(AppFeature.Exit)) {
                 appHost.exit();
             }
         },
