@@ -3,6 +3,9 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { ApiClient, ConnectResponse } from 'jellyfin-apiclient';
 
 import { ConnectionState, ServerConnections } from 'lib/jellyfin-apiclient';
+import layoutManager from 'components/layoutManager';
+import loading from 'components/loading/loading';
+import { TvSkeletonHome } from 'apps/legacy/routes/TvSkeleton';
 
 import ConnectionErrorPage from './ConnectionErrorPage';
 import Loading from './loading/LoadingComponent';
@@ -36,6 +39,14 @@ const ERROR_STATES = [
     ConnectionState.ServerUpdateNeeded,
     ConnectionState.Unavailable
 ];
+
+const TvLoadingSkeleton: FunctionComponent = () => {
+    useEffect(() => {
+        loading.hide();
+    }, []);
+
+    return <TvSkeletonHome />;
+};
 
 const fetchPublicSystemInfo = async (apiClient: ApiClient) => {
     const infoResponse = await fetch(
@@ -220,7 +231,7 @@ const ConnectionRequired: FunctionComponent<ConnectionRequiredProps> = ({
     }
 
     if (isLoading) {
-        return <Loading />;
+        return layoutManager.tv ? <TvLoadingSkeleton /> : <Loading />;
     }
 
     return <Outlet />;

@@ -225,38 +225,54 @@ function createAttribute(label, value, isLtr) {
     return `<span class="mediaInfoLabel">${label}</span>${attributeDelimiterHtml}<span class="mediaInfoAttribute" ${isLtr && 'dir="ltr"'}>${escapeHtml(value)}</span>\n`;
 }
 
-function loadMediaInfo(itemId, serverId) {
-    const apiClient = ServerConnections.getApiClient(serverId);
-    return apiClient.getItem(apiClient.getCurrentUserId(), itemId).then(item => {
-        const dialogOptions = {
-            size: 'small',
-            removeOnClose: true,
-            scrollY: false
-        };
-        if (layoutManager.tv) {
-            dialogOptions.size = 'fullscreen';
-        }
-        const dlg = dialogHelper.createDialog(dialogOptions);
-        dlg.classList.add('formDialog');
-        let html = '';
-        html += globalize.translateHtml(template, 'core');
-        dlg.innerHTML = html;
-        if (layoutManager.tv) {
-            dlg.querySelector('.formDialogContent');
-        }
-        dialogHelper.open(dlg);
-        dlg.querySelector('.btnCancel').addEventListener('click', () => {
-            dialogHelper.close(dlg);
-        });
-        apiClient.getCurrentUser().then(user => {
-            setMediaInfo(user, dlg, item);
-        });
-        loading.hide();
+function createMediaInfoDialog() {
+    const dlg = dialogHelper.createDialog({
+        size: layoutManager.tv ? 'fullscreen' : 'small',
+        removeOnClose: true,
+        scrollY: false
     });
+    dlg.classList.add('formDialog');
+    dlg.innerHTML = globalize.translateHtml(template, 'core');
+    dialogHelper.open(dlg);
+    dlg.querySelector('.btnCancel').addEventListener('click', () => {
+        dialogHelper.close(dlg);
+    });
+    return dlg;
+}
+
+function setMediaInfoSkeleton(dlg) {
+    const content = dlg.querySelector('#mediaInfoContent');
+    if (!content) return;
+    const widths = [ '35%', '90%', '75%', '60%', '45%', '85%', '70%' ];
+    content.innerHTML = widths.map(width =>
+        `<div class="tv-skeleton" style="height: 1.15rem; width: ${width}; margin-bottom: 0.8rem"></div>`
+    ).join('');
+}
+
+async function loadMediaInfo(itemId, serverId) {
+    const apiClient = ServerConnections.getApiClient(serverId);
+
+    if (layoutManager.tv) {
+        const dlg = createMediaInfoDialog();
+        setMediaInfoSkeleton(dlg);
+        const [ item, user ] = await Promise.all([
+            apiClient.getItem(apiClient.getCurrentUserId(), itemId),
+            apiClient.getCurrentUser()
+        ]);
+        setMediaInfo(user, dlg, item);
+        return;
+    }
+
+    const item = await apiClient.getItem(apiClient.getCurrentUserId(), itemId);
+    const dlg = createMediaInfoDialog();
+    apiClient.getCurrentUser().then(user => {
+        setMediaInfo(user, dlg, item);
+    });
+    loading.hide();
 }
 
 export function show(itemId, serverId) {
-    loading.show();
+    if (!layoutManager.tv) loading.show();
     return loadMediaInfo(itemId, serverId);
 }
 

@@ -1,5 +1,6 @@
 import React, { type FC } from 'react';
 
+import './tvHome.scss';
 import './tvSkeleton.scss';
 
 interface TvSkeletonBlockProps {
@@ -81,4 +82,19 @@ export const TvSkeletonSidebar: FC<{ compact?: boolean }> = ({ compact = false }
             </div>
         </div>
     </aside>
+);
+
+export const TvSkeletonHome: FC = () => (
+    <div className='tv-home tv-skeleton-page' aria-hidden='true'>
+        <div className='tv-hero tv-hero-skeleton'>
+            <TvSkeletonHero />
+        </div>
+        <div className='tv-rows-viewport'>
+            <div className='tv-rows'>
+                {range(3).map(index => (
+                    <TvSkeletonRow key={index} />
+                ))}
+            </div>
+        </div>
+    </div>
 );
