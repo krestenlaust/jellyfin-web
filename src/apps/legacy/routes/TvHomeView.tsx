@@ -3,7 +3,7 @@ import React, { type FC, memo, useCallback, useEffect, useMemo, useRef, useState
 import type { ItemDto } from 'types/base/models/item-dto';
 
 import { getTvProgress, type TvHomeCard, type TvHomeRow } from './tvHomeModel';
-import { getEpisodeTitle } from './tvDetailsModel';
+import { formatTvRuntime, getEpisodeTitle } from './tvDetailsModel';
 import { TvSkeletonHero, TvSkeletonRow } from './TvSkeleton';
 import './tvHome.scss';
 
@@ -15,18 +15,6 @@ interface TvCardProps {
     copy: number;
     index: number;
     isCopyEnd: boolean;
-}
-
-function formatRuntime(ticks?: number | null): string | undefined {
-    if (!ticks) return undefined;
-
-    const totalMinutes = Math.round(ticks / 600000000);
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = totalMinutes % 60;
-    if (hours > 0) {
-        return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
-    }
-    return `${totalMinutes}m`;
 }
 
 const TvCard: FC<TvCardProps> = ({ card, imageUrl, onPreview, onSelect, copy, index, isCopyEnd }) => {
@@ -363,6 +351,75 @@ export interface TvHomeViewProps {
     translate: (key: string) => string;
 }
 
+function isArrowKey(key: string) {
+    return key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight';
+}
+
+function getFirstRowReturnCard(homeElement: HTMLElement, lastFocusedCards: Map<HTMLElement, HTMLElement>) {
+    const firstRow = homeElement.querySelector<HTMLElement>('.tv-rows .tv-row');
+    if (!firstRow) return undefined;
+
+    const rememberedCard = lastFocusedCards.get(firstRow);
+    if (rememberedCard && firstRow.contains(rememberedCard)) return rememberedCard;
+    return firstRow.querySelector<HTMLElement>(`.tv-card[data-copy="${TAPE_MIDDLE_COPY}"]`) ?? undefined;
+}
+
+function handleHeroKeyDown(
+    event: KeyboardEvent,
+    target: HTMLElement,
+    homeElement: HTMLElement,
+    lastFocusedCards: Map<HTMLElement, HTMLElement>
+) {
+    if (event.key !== 'ArrowDown' || !target.closest('.tv-hero')) return false;
+
+    const nextCard = getFirstRowReturnCard(homeElement, lastFocusedCards);
+    if (!nextCard) return false;
+
+    event.preventDefault();
+    event.stopPropagation();
+    focusElement(nextCard);
+    return true;
+}
+
+function handleCardKeyDown(
+    event: KeyboardEvent,
+    target: HTMLElement,
+    lastFocusedCards: Map<HTMLElement, HTMLElement>
+) {
+    const card = target.closest<HTMLElement>('.tv-card');
+    const row = card?.closest<HTMLElement>('.tv-row');
+    const rowsContainer = row?.parentElement;
+    if (!card || !row || !rowsContainer) return;
+
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        if (!focusRowCard(row, card, event.key === 'ArrowRight' ? 1 : -1)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+    }
+
+    const rowElements = Array.from(rowsContainer.querySelectorAll<HTMLElement>('.tv-row'));
+    const rowIndex = rowElements.indexOf(row);
+    const nextRowIndex = rowIndex + (event.key === 'ArrowDown' ? 1 : -1);
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (nextRowIndex < 0) {
+        focusElement(rowsContainer.closest('.tv-home')?.querySelector<HTMLElement>('.tv-hero'));
+        return;
+    }
+    if (nextRowIndex >= rowElements.length) return;
+
+    const nextRow = rowElements[nextRowIndex];
+    const rememberedCard = lastFocusedCards.get(nextRow);
+    const nextCards = Array.from(nextRow.querySelectorAll<HTMLElement>(`.tv-card[data-copy="${TAPE_MIDDLE_COPY}"]`));
+    const nextCard = rememberedCard && nextRow.contains(rememberedCard) ?
+        rememberedCard :
+        nextCards[0];
+    focusElement(nextCard);
+}
+
 export const TvHomeView: FC<TvHomeViewProps> = ({
     hero,
     isLoading = false,
@@ -439,44 +496,12 @@ export const TvHomeView: FC<TvHomeViewProps> = ({
         };
 
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key !== 'ArrowUp'
-                && event.key !== 'ArrowDown'
-                && event.key !== 'ArrowLeft'
-                && event.key !== 'ArrowRight') return;
+            if (!isArrowKey(event.key)) return;
 
             const target = event.target as HTMLElement;
-            const card = target.closest<HTMLElement>('.tv-card');
-            const row = card?.closest<HTMLElement>('.tv-row');
-            const rowsContainer = row?.parentElement;
-            if (!card || !row || !rowsContainer) return;
-
-            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-                if (!focusRowCard(row, card, event.key === 'ArrowRight' ? 1 : -1)) return;
-                event.preventDefault();
-                event.stopPropagation();
-                return;
+            if (!handleHeroKeyDown(event, target, homeElement, lastFocusedCards.current)) {
+                handleCardKeyDown(event, target, lastFocusedCards.current);
             }
-
-            const rowElements = Array.from(rowsContainer.querySelectorAll<HTMLElement>('.tv-row'));
-            const rowIndex = rowElements.indexOf(row);
-            const nextRowIndex = rowIndex + (event.key === 'ArrowDown' ? 1 : -1);
-
-            event.preventDefault();
-            event.stopPropagation();
-
-            if (nextRowIndex < 0) {
-                focusElement(rowsContainer.closest('.tv-home')?.querySelector<HTMLElement>('.tv-hero'));
-                return;
-            }
-            if (nextRowIndex >= rowElements.length) return;
-
-            const nextRow = rowElements[nextRowIndex];
-            const rememberedCard = lastFocusedCards.current.get(nextRow);
-            const nextCards = Array.from(nextRow.querySelectorAll<HTMLElement>(`.tv-card[data-copy="${TAPE_MIDDLE_COPY}"]`));
-            const nextCard = rememberedCard && nextRow.contains(rememberedCard) ?
-                rememberedCard :
-                nextCards[0];
-            focusElement(nextCard);
         };
 
         homeElement.addEventListener('focusin', handleFocusIn);
@@ -488,7 +513,7 @@ export const TvHomeView: FC<TvHomeViewProps> = ({
     }, []);
 
     const runtimeItem = nextUpItem ?? preview?.item;
-    const runtime = runtimeItem ? formatRuntime(runtimeItem.RunTimeTicks) : undefined;
+    const runtime = runtimeItem ? formatTvRuntime(runtimeItem.RunTimeTicks) : undefined;
     const genres = preview?.item.Genres?.slice(0, 3).join(', ');
     const episodeCount = preview?.item.Type === 'Series' ? preview.item.RecursiveItemCount : undefined;
     const nextEpisodeTitle = nextUpItem ? getEpisodeTitle(nextUpItem) : undefined;
@@ -536,7 +561,12 @@ export const TvHomeView: FC<TvHomeViewProps> = ({
                         <div className='tv-hero-meta'>
                             {preview.item.ProductionYear && <span>{preview.item.ProductionYear}</span>}
                             {preview.item.OfficialRating && <span>{preview.item.OfficialRating}</span>}
-                            {preview.item.CommunityRating != null && <span>{preview.item.CommunityRating.toFixed(1)}</span>}
+                            {preview.item.CommunityRating != null && (
+                                <span className='tv-rating'>
+                                    <span className='material-icons tv-rating-star' aria-hidden='true'>star</span>
+                                    {preview.item.CommunityRating.toFixed(1)}
+                                </span>
+                            )}
                             {genres && <span>{genres}</span>}
                             {runtime && <span>{runtime}</span>}
                             {episodeCount != null && <span>{episodeCount} {translate('Episodes')}</span>}
@@ -553,7 +583,7 @@ export const TvHomeView: FC<TvHomeViewProps> = ({
                                 <TvRow
                                     key={row.id}
                                     row={row}
-                                    title={translate(row.titleKey)}
+                                    title={row.title ?? (row.titleKey ? translate(row.titleKey) : '')}
                                     getImageUrl={getImageUrl}
                                     onPreview={onPreview}
                                     onSelect={onSelect}

@@ -67,6 +67,9 @@ describe('TvHomeView', () => {
         expect(screen.getByText('NextUp: 2. Next episode')).toBeInTheDocument();
         expect(screen.getByText('Next episode overview')).toBeInTheDocument();
         expect(screen.getByText('Drama, Fantasy')).toBeInTheDocument();
+        const rating = screen.getByText('8.4').closest('.tv-rating');
+        expect(rating?.querySelector('.tv-rating-star')).toHaveTextContent('star');
+        expect(rating?.querySelector('.tv-rating-star')).toHaveAttribute('aria-hidden', 'true');
         expect(screen.getByText('1h')).toBeInTheDocument();
         expect(screen.getByText('12 Episodes')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Play' })).not.toBeInTheDocument();
@@ -159,5 +162,27 @@ describe('TvHomeView', () => {
         fireEvent.mouseDown(previewButton);
         fireEvent.click(previewButton, { detail: 1 });
         expect(onSelect).toHaveBeenCalledWith(previewItem);
+    });
+
+    test('returns from hero to the previously focused card when arrowing down', () => {
+        const { container } = render(
+            <TvHomeView
+                hero={heroCard}
+                rows={[ { id: 'continue-watching', titleKey: 'HeaderContinueWatching', items: [ heroCard, previewCard ] } ]}
+                getImageUrl={() => '/image.jpg'}
+                onSelect={vi.fn()}
+                translate={(key: string) => key}
+            />
+        );
+
+        const cards = container.querySelectorAll<HTMLElement>('.tv-card[data-copy="1"]');
+        const heroElement = container.querySelector<HTMLElement>('.tv-hero');
+
+        fireEvent.focus(cards[1]);
+        fireEvent.keyDown(cards[1], { key: 'ArrowUp' });
+        expect(document.activeElement).toBe(heroElement);
+
+        fireEvent.keyDown(heroElement!, { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(cards[1]);
     });
 });

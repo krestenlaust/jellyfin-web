@@ -9,7 +9,8 @@ export interface TvHomeCard {
 
 export interface TvHomeRow {
     id: string;
-    titleKey: string;
+    titleKey?: string;
+    title?: string;
     items: TvHomeCard[];
 }
 
@@ -21,6 +22,7 @@ interface TvHomeRowsInput {
     seriesItems?: ItemDto[] | null;
     collectionItems?: ItemDto[] | null;
     favoriteItems?: ItemDto[] | null;
+    genreItems?: ItemDto[] | null;
 }
 
 export function isTvHomePath(pathname: string, isTv: boolean): boolean {
@@ -99,6 +101,130 @@ function groupCards(items: ItemDto[] | null | undefined, nextUpBySeries: Map<str
     });
 }
 
+interface TvGenreGroup {
+    id: string;
+    title: string;
+    genres: string[];
+}
+
+const TV_GENRE_GROUPS: TvGenreGroup[] = [
+    { id: 'sci-fi-fantasy', title: 'Sci-Fi & Fantasy', genres: [ 'Sci-Fi & Fantasy', 'Science Fiction', 'Sci-fi og Fantasy', 'Fantasy' ] },
+    { id: 'action-adventure', title: 'Action & Adventure', genres: [ 'Action', 'Adventure', 'Action & Adventure' ] },
+    { id: 'drama', title: 'Drama', genres: [ 'Drama' ] },
+    { id: 'comedy', title: 'Comedy', genres: [ 'Comedy' ] },
+    { id: 'crime-mystery', title: 'Crime & Mystery', genres: [ 'Crime', 'Mystery' ] },
+    { id: 'animation-family', title: 'Animation & Family', genres: [ 'Animation', 'Family', 'Familie', 'Kids', 'Børn' ] },
+    { id: 'thriller-horror', title: 'Thriller & Horror', genres: [ 'Thriller', 'Horror' ] },
+    { id: 'romance', title: 'Romance', genres: [ 'Romance' ] },
+    { id: 'documentary-more', title: 'Documentary & More', genres: [ 'Documentary', 'Reality', 'Music', 'TV Movie', 'Western', 'War', 'War & Politics' ] }
+];
+
+function getMatchingGenreGroups(item: ItemDto, groups: TvGenreGroup[]) {
+    const genres = new Set(item.Genres ?? []);
+    return groups.filter(group => group.genres.some(genre => genres.has(genre)));
+}
+
+function getGenreGroups(allItems: ItemDto[]): TvGenreGroup[] {
+    const knownGenres = new Set(TV_GENRE_GROUPS.flatMap(group => group.genres));
+    const otherGenres = new Set<string>();
+
+    for (const item of allItems) {
+        for (const genre of item.Genres ?? []) {
+            if (!knownGenres.has(genre)) otherGenres.add(genre);
+        }
+    }
+
+    if (otherGenres.size === 0) return [ ...TV_GENRE_GROUPS ];
+
+    const genres = Array.from(otherGenres).sort((a, b) => String(a).localeCompare(String(b)));
+    return [
+        ...TV_GENRE_GROUPS,
+        {
+            id: 'other-genres',
+            title: genres.slice(0, 3).join(' & '),
+            genres
+        }
+    ];
+}
+
+function assignGenreItems(
+    items: ItemDto[],
+    seen: Set<string>,
+    groups: TvGenreGroup[]
+): { assigned: Map<string, ItemDto[]>, unmatched: ItemDto[] } {
+    const assigned = new Map<string, ItemDto[]>(groups.map(group => [ group.id, [] ]));
+    const unmatched: ItemDto[] = [];
+    const candidates: { item: ItemDto, groups: TvGenreGroup[] }[] = [];
+
+    for (const item of items) {
+        const key = getCardKey(item);
+        if (!key || seen.has(key)) continue;
+        const matchingGroups = getMatchingGenreGroups(item, groups);
+        if (matchingGroups.length === 0) {
+            unmatched.push(item);
+        } else {
+            candidates.push({ item, groups: matchingGroups });
+        }
+    }
+
+    candidates.sort((a, b) => a.groups.length - b.groups.length
+        || String(a.item.Name ?? '').localeCompare(String(b.item.Name ?? '')));
+
+    const groupOrder = new Map(groups.map((group, index) => [ group.id, index ]));
+    for (const candidate of candidates) {
+        const target = candidate.groups.reduce((best, group) => {
+            const bestCount = assigned.get(best.id)?.length ?? 0;
+            const groupCount = assigned.get(group.id)?.length ?? 0;
+            if (groupCount !== bestCount) return groupCount < bestCount ? group : best;
+            return (groupOrder.get(group.id) ?? 0) < (groupOrder.get(best.id) ?? 0) ? group : best;
+        }, candidate.groups[0]);
+        assigned.get(target.id)?.push(candidate.item);
+    }
+
+    return { assigned, unmatched };
+}
+
+function buildGenreRows(
+    genreItems: ItemDto[] | null | undefined,
+    seen: Set<string>,
+    nextUpBySeries: Map<string, ItemDto>
+): TvHomeRow[] {
+    const allItems = genreItems ?? [];
+    if (allItems.length === 0) return [];
+
+    const groups = getGenreGroups(allItems);
+    const { assigned, unmatched } = assignGenreItems(allItems, seen, groups);
+    const rows: TvHomeRow[] = [];
+
+    for (const group of groups) {
+        const rowItems = assigned.get(group.id) ?? [];
+        if (rowItems.length === 0) continue;
+        for (const item of rowItems) {
+            const key = getCardKey(item);
+            if (key) seen.add(key);
+        }
+        rows.push({
+            id: `genre-${group.id}`,
+            title: group.title,
+            items: groupCards(rowItems, nextUpBySeries)
+        });
+    }
+
+    if (unmatched.length > 0) {
+        for (const item of unmatched) {
+            const key = getCardKey(item);
+            if (key) seen.add(key);
+        }
+        rows.push({
+            id: 'genre-more',
+            titleKey: 'More',
+            items: groupCards(unmatched, nextUpBySeries)
+        });
+    }
+
+    return rows;
+}
+
 export function getTvHomeRows({
     resumeItems,
     nextUpItems,
@@ -106,7 +232,8 @@ export function getTvHomeRows({
     movieItems,
     seriesItems,
     collectionItems,
-    favoriteItems
+    favoriteItems,
+    genreItems
 }: TvHomeRowsInput): TvHomeRow[] {
     const nextUpBySeries = new Map<string, ItemDto>();
     for (const item of nextUpItems ?? []) {
@@ -116,8 +243,14 @@ export function getTvHomeRows({
 
     const seen = new Set<string>();
     const definitions: TvHomeRow[] = [
-        { id: 'continue-watching', titleKey: 'HeaderContinueWatching', items: groupCards(resumeItems, nextUpBySeries) },
-        { id: 'next-up', titleKey: 'NextUp', items: groupCards(nextUpItems, nextUpBySeries) },
+        {
+            id: 'continue-watching',
+            titleKey: 'HeaderContinueWatching',
+            items: [
+                ...groupCards(resumeItems, nextUpBySeries),
+                ...groupCards(nextUpItems, nextUpBySeries)
+            ]
+        },
         { id: 'recently-added', titleKey: 'HeaderLatestMedia', items: groupCards(latestItems, nextUpBySeries) },
         { id: 'movies', titleKey: 'Movies', items: groupCards(movieItems, nextUpBySeries) },
         { id: 'tv-shows', titleKey: 'TypeOptionPluralSeries', items: groupCards(seriesItems, nextUpBySeries) },
@@ -125,7 +258,7 @@ export function getTvHomeRows({
         { id: 'favorites', titleKey: 'Favorites', items: groupCards(favoriteItems, nextUpBySeries) }
     ];
 
-    return definitions
+    const rows = definitions
         .map(row => ({
             ...row,
             items: row.items.filter(card => {
@@ -137,4 +270,6 @@ export function getTvHomeRows({
             })
         }))
         .filter(row => row.items.length > 0);
+
+    return [ ...rows, ...buildGenreRows(genreItems, seen, nextUpBySeries) ];
 }

@@ -98,6 +98,47 @@ describe('getTvHomeRows', () => {
         expect(rows.find(row => row.id === 'collections')?.items.map(card => card.item.Id)).toEqual([ 'collection-1' ]);
         expect(rows.find(row => row.id === 'favorites')?.items.map(card => card.item.Id)).toEqual([ 'movie-4' ]);
     });
+    test('merges next-up items into the continue watching row', () => {
+        const resumeMovie: ItemDto = { Id: 'movie-1', Type: 'Movie', Name: 'Resumed movie' };
+        const nextUpEpisode: ItemDto = { Id: 'episode-1', Type: 'Episode', SeriesId: 'series-1', SeriesName: 'Series', Name: 'Next' };
+        const rows = getTvHomeRows({
+            resumeItems: [ resumeMovie ],
+            nextUpItems: [ nextUpEpisode ],
+            latestItems: []
+        });
+
+        expect(rows.map(row => row.id)).toEqual([ 'continue-watching' ]);
+        expect(rows[0].items.map(card => card.item.Id)).toEqual([ 'movie-1', 'series-1' ]);
+    });
+    test('adds balanced genre rows that cover every library item', () => {
+        const items: ItemDto[] = [
+            { Id: 'drama-1', Type: 'Movie', Name: 'Drama One', Genres: [ 'Drama' ] },
+            { Id: 'sci-1', Type: 'Series', Name: 'Sci One', Genres: [ 'Sci-Fi & Fantasy', 'Science Fiction' ] },
+            { Id: 'action-1', Type: 'Movie', Name: 'Action One', Genres: [ 'Action', 'Adventure' ] },
+            { Id: 'family-1', Type: 'Series', Name: 'Family One', Genres: [ 'Animation', 'Kids' ] },
+            { Id: 'other-1', Type: 'Movie', Name: 'Other One', Genres: [ 'Anime' ] }
+        ];
+        const rows = getTvHomeRows({
+            nextUpItems: [],
+            latestItems: [],
+            genreItems: items
+        });
+        const genreRows = rows.filter(row => row.id.startsWith('genre-'));
+        const visibleIds = genreRows.flatMap(row => row.items.map(card => card.item.Id));
+
+        expect(genreRows.map(row => row.id)).toEqual([
+            'genre-sci-fi-fantasy',
+            'genre-action-adventure',
+            'genre-drama',
+            'genre-animation-family',
+            'genre-other-genres'
+        ]);
+        expect(genreRows.find(row => row.id === 'genre-sci-fi-fantasy')?.title).toBe('Sci-Fi & Fantasy');
+        expect(genreRows.find(row => row.id === 'genre-animation-family')?.title).toBe('Animation & Family');
+        const actualIds = [ ...visibleIds ].sort((a, b) => String(a).localeCompare(String(b)));
+        const expectedIds = items.map(item => item.Id).sort((a, b) => String(a).localeCompare(String(b)));
+        expect(actualIds).toEqual(expectedIds);
+    });
 });
 
 describe('isTvHomePath', () => {

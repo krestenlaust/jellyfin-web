@@ -84,6 +84,18 @@ const TvHome: FC = () => {
         includeItemTypes: [ BaseItemKind.Movie, BaseItemKind.Series ],
         isFavorite: true
     });
+    const genreItemsQuery = useItems({
+        userId: user?.Id,
+        recursive: true,
+        fields: [ ...fields, ItemFields.Genres ],
+        enableUserData: true,
+        imageTypeLimit: 1,
+        enableImageTypes: imageTypes,
+        sortBy: [ ItemSortBy.SortName ],
+        sortOrder: [ SortOrder.Ascending ],
+        enableTotalRecordCount: false,
+        includeItemTypes: [ BaseItemKind.Movie, BaseItemKind.Series ]
+    });
 
     const rows = useMemo(() => getTvHomeRows({
         resumeItems: resumeQuery.data?.Items,
@@ -92,11 +104,11 @@ const TvHome: FC = () => {
         movieItems: movieQuery.data?.Items,
         seriesItems: seriesQuery.data?.Items,
         collectionItems: collectionQuery.data?.Items,
-        favoriteItems: favoritesQuery.data?.Items
-    }), [ resumeQuery.data, nextUpQuery.data, latestQuery.data, movieQuery.data, seriesQuery.data, collectionQuery.data, favoritesQuery.data ]);
+        favoriteItems: favoritesQuery.data?.Items,
+        genreItems: genreItemsQuery.data?.Items
+    }), [ resumeQuery.data, nextUpQuery.data, latestQuery.data, movieQuery.data, seriesQuery.data, collectionQuery.data, favoritesQuery.data, genreItemsQuery.data ]);
 
     const hero = rows.find(row => row.id === 'continue-watching')?.items[0]
-        ?? rows.find(row => row.id === 'next-up')?.items[0]
         ?? rows.find(row => row.id === 'recently-added')?.items[0];
 
     const getImageUrl = useCallback((item: ItemDto, width: number) => getCardImageUrl({
