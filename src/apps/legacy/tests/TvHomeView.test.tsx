@@ -1,0 +1,163 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, test, vi } from 'vitest';
+
+import type { ItemDto } from 'types/base/models/item-dto';
+
+import type { TvHomeCard } from '../routes/tvHomeModel';
+import { TvHomeView } from '../routes/TvHomeView';
+
+const hero: ItemDto = {
+    Id: 'hero-1',
+    Type: 'Series',
+    Name: 'Hero title',
+    Overview: 'Hero overview',
+    ProductionYear: 2025,
+    OfficialRating: 'TV-14',
+    CommunityRating: 8.4,
+    Genres: [ 'Drama', 'Fantasy' ],
+    RecursiveItemCount: 12,
+    RunTimeTicks: 36000000000,
+    UserData: { Key: 'hero-1', PlaybackPositionTicks: 9000000000 }
+};
+
+const nextEpisode: ItemDto = {
+    Id: 'next-episode',
+    Type: 'Episode',
+    SeriesId: 'hero-1',
+    SeriesName: 'Hero title',
+    IndexNumber: 2,
+    Name: 'Next episode',
+    Overview: 'Next episode overview',
+    RunTimeTicks: 36000000000
+};
+
+const previewItem: ItemDto = {
+    Id: 'preview-1',
+    Type: 'Series',
+    Name: 'Preview title',
+    Overview: 'Preview overview',
+    ProductionYear: 2026
+};
+
+function makeCard(item: ItemDto, nextUpItem?: ItemDto, watched = false): TvHomeCard {
+    return { item, nextUpItem, progressItem: item, watched };
+}
+
+const heroCard = makeCard(hero, nextEpisode);
+const previewCard = makeCard(previewItem);
+
+describe('TvHomeView', () => {
+    test('opens the highlighted series and shows watched and next-episode information', () => {
+        const onSelect = vi.fn();
+        const { container } = render(
+            <TvHomeView
+                hero={heroCard}
+                rows={[ { id: 'continue-watching', titleKey: 'HeaderContinueWatching', items: [ heroCard ] } ]}
+                getImageUrl={() => '/image.jpg'}
+                onSelect={onSelect}
+                translate={(key: string) => key}
+            />
+        );
+
+        expect(screen.getByRole('heading', { name: 'Hero title' })).toBeInTheDocument();
+        expect(screen.getByText('HeaderContinueWatching')).toBeInTheDocument();
+        expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
+        expect(screen.getByText('Unplayed')).toBeInTheDocument();
+        expect(screen.getByText('NextUp: 2. Next episode')).toBeInTheDocument();
+        expect(screen.getByText('Next episode overview')).toBeInTheDocument();
+        expect(screen.getByText('Drama, Fantasy')).toBeInTheDocument();
+        expect(screen.getByText('1h')).toBeInTheDocument();
+        expect(screen.getByText('12 Episodes')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Play' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'ButtonInfo' })).not.toBeInTheDocument();
+
+        fireEvent.click(container.querySelector('.tv-hero')!);
+        expect(onSelect).toHaveBeenCalledWith(hero);
+    });
+
+    test('uses the focused series card as the hero preview and opens it with the keyboard', () => {
+        const onSelect = vi.fn();
+        const { container } = render(
+            <TvHomeView
+                hero={heroCard}
+                rows={[ {
+                    id: 'continue-watching',
+                    titleKey: 'HeaderContinueWatching',
+                    items: [ heroCard, previewCard ]
+                } ]}
+                getImageUrl={() => '/image.jpg'}
+                onSelect={onSelect}
+                translate={(key: string) => key}
+            />
+        );
+
+        fireEvent.focus(screen.getByRole('button', { name: 'Preview title' }));
+
+        expect(screen.getByRole('heading', { name: 'Preview title' })).toBeInTheDocument();
+        expect(screen.getByText('Preview overview')).toBeInTheDocument();
+        expect(screen.getByText('2026')).toBeInTheDocument();
+
+        fireEvent.keyDown(container.querySelector('.tv-hero')!, { key: 'Enter' });
+        expect(onSelect).toHaveBeenCalledWith(previewItem);
+    });
+
+    test('shows skeleton placeholders while the home rows load', () => {
+        const { container } = render(
+            <TvHomeView
+                isLoading
+                rows={[]}
+                getImageUrl={() => '/image.jpg'}
+                onSelect={vi.fn()}
+                translate={(key: string) => key}
+            />
+        );
+
+        expect(container.querySelector('.tv-skeleton-hero')).toBeInTheDocument();
+        expect(container.querySelectorAll('.tv-row-skeleton')).toHaveLength(3);
+        expect(container.querySelector('.tv-empty')).not.toBeInTheDocument();
+    });
+
+    test('does not change the hero preview on mouse hover', () => {
+        render(
+            <TvHomeView
+                hero={heroCard}
+                rows={[ { id: 'continue-watching', titleKey: 'HeaderContinueWatching', items: [ heroCard, previewCard ] } ]}
+                getImageUrl={() => '/image.jpg'}
+                onSelect={vi.fn()}
+                translate={(key: string) => key}
+            />
+        );
+
+        const previewButton = screen.getByRole('button', { name: 'Preview title' });
+        fireEvent.mouseEnter(previewButton);
+        expect(screen.getByRole('heading', { name: 'Hero title' })).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Preview title' })).not.toBeInTheDocument();
+
+        fireEvent.focus(previewButton);
+        expect(screen.getByRole('heading', { name: 'Preview title' })).toBeInTheDocument();
+    });
+
+    test('mouse click focuses a card first and opens it on the second click', () => {
+        const onSelect = vi.fn();
+        render(
+            <TvHomeView
+                hero={heroCard}
+                rows={[ { id: 'continue-watching', titleKey: 'HeaderContinueWatching', items: [ heroCard, previewCard ] } ]}
+                getImageUrl={() => '/image.jpg'}
+                onSelect={onSelect}
+                translate={(key: string) => key}
+            />
+        );
+
+        const previewButton = screen.getByRole('button', { name: 'Preview title' });
+        fireEvent.mouseDown(previewButton);
+        fireEvent.click(previewButton, { detail: 1 });
+        expect(document.activeElement).toBe(previewButton);
+        expect(onSelect).not.toHaveBeenCalled();
+
+        fireEvent.mouseDown(previewButton);
+        fireEvent.click(previewButton, { detail: 1 });
+        expect(onSelect).toHaveBeenCalledWith(previewItem);
+    });
+});
