@@ -1,16 +1,17 @@
-import React, { type FC, useCallback, useEffect, useState } from 'react';
+import React, { type FC, useCallback, useEffect, useRef, useState } from 'react';
 
 import type { BaseItemPerson } from '@jellyfin/sdk/lib/generated-client/models/base-item-person';
 import type { ItemDto } from 'types/base/models/item-dto';
 
 import { getTvProgress } from './tvHomeModel';
-import { getDefaultSeason, getEpisodeTitle } from './tvDetailsModel';
+import { formatTvRuntime, getDefaultSeason, getEpisodeTitle } from './tvDetailsModel';
 import TvCreditsPage from './TvCreditsPage';
 import TvDetailsInfoPage from './TvDetailsInfoPage';
 import TvDetailsSidebar, { type TvDetailsPage, type TvPlaybackOptions } from './TvDetailsSidebar';
 import TvEpisodesPage from './TvEpisodesPage';
 import TvSubtitlesPage from './TvSubtitlesPage';
 import { TvSkeletonList, TvSkeletonSidebar } from './TvSkeleton';
+import { focusElement, focusFirstFocusable, hasFocusableToLeftInPane, isInWrappedGroup, moveInWrappedGroup } from './tvPaneNavigation';
 import './tvHome.scss';
 import './tvDetails.scss';
 
@@ -44,8 +45,34 @@ export interface TvDetailsViewProps {
     onShowMetadata?: (item: ItemDto) => void;
     onSearchSubtitles?: () => void;
     canSearchSubtitles?: boolean;
+    onShowMediaInfo?: () => void;
     onToggleFavorite?: () => void;
     onTogglePlayed?: () => void;
+}
+
+function navigateTvDetailsPanes(layout: HTMLElement, target: HTMLElement, key: string): boolean {
+    if (key === 'ArrowRight') {
+        if (target.closest('.tv-details-sidebar')) {
+            const browser = layout.querySelector<HTMLElement>('.tv-series-browser');
+            const firstEpisode = browser?.querySelector<HTMLElement>('.tv-episodes-viewport .tv-season-episode');
+            return firstEpisode ? focusElement(firstEpisode) : focusFirstFocusable(browser);
+        }
+        if (isInWrappedGroup(target)) {
+            moveInWrappedGroup(target, 'right');
+            return true;
+        }
+        return false;
+    }
+
+    const browser = layout.querySelector<HTMLElement>('.tv-series-browser');
+    if (!target.closest('.tv-series-browser') || !browser) return false;
+    if (moveInWrappedGroup(target, 'left')) return true;
+    if (!isInWrappedGroup(target) && hasFocusableToLeftInPane(target, browser)) return false;
+
+    const sidebar = layout.querySelector<HTMLElement>('.tv-details-sidebar');
+    const navButton = sidebar?.querySelector<HTMLElement>('.tv-nav-button[aria-current="page"]')
+        ?? sidebar?.querySelector<HTMLElement>('.tv-nav-button');
+    return focusElement(navButton);
 }
 
 export const TvDetailsView: FC<TvDetailsViewProps> = ({
@@ -78,6 +105,7 @@ export const TvDetailsView: FC<TvDetailsViewProps> = ({
     onShowMetadata,
     onSearchSubtitles,
     canSearchSubtitles = true,
+    onShowMediaInfo,
     onToggleFavorite,
     onTogglePlayed
 }) => {
@@ -85,8 +113,24 @@ export const TvDetailsView: FC<TvDetailsViewProps> = ({
     const [ audioStreamIndex, setAudioStreamIndex ] = useState<number>();
     const [ subtitleStreamIndex, setSubtitleStreamIndex ] = useState<number>(-1);
     const [ loadedBackdropUrl, setLoadedBackdropUrl ] = useState<string>();
+    const layoutRef = useRef<HTMLDivElement>(null);
     const page = activePage ?? internalPage;
     const changePage = onPageChange ?? setInternalPage;
+
+    useEffect(() => {
+        const layout = layoutRef.current;
+        if (!layout) return;
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            if (!navigateTvDetailsPanes(layout, event.target as HTMLElement, event.key)) return;
+            event.preventDefault();
+            event.stopPropagation();
+        };
+
+        layout.addEventListener('keydown', onKeyDown);
+        return () => layout.removeEventListener('keydown', onKeyDown);
+    }, []);
 
     useEffect(() => {
         if (!backdropUrl) {
@@ -139,26 +183,32 @@ export const TvDetailsView: FC<TvDetailsViewProps> = ({
 
     const nextEpisodeImage = nextUpItem ? getImageUrl(nextUpItem, 480) : undefined;
     const nextEpisodeProgress = nextUpItem ? getTvProgress(nextUpItem) : 0;
+    const nextEpisodeRuntime = nextUpItem ? formatTvRuntime(nextUpItem.RunTimeTicks) : undefined;
     const nextEpisode = nextUpItem ? (
         <article className='tv-next-episode' data-next-episode-id={nextUpItem.Id}>
             <div className='tv-next-episode-image'>
                 {nextEpisodeImage && <img src={nextEpisodeImage} alt='' loading='lazy' decoding='async' />}
+            </div>
+            <div className='tv-next-episode-content'>
+                <span className='tv-next-episode-label'>{translate('NextUp')}</span>
+                <h2>{getEpisodeTitle(nextUpItem)}</h2>
+                {nextEpisodeRuntime && (
+                    <div className='tv-next-episode-meta'>
+                        <span>{nextEpisodeRuntime}</span>
+                    </div>
+                )}
+                {nextUpItem.Overview && <p>{nextUpItem.Overview}</p>}
                 {nextEpisodeProgress > 0 && (
-                    <span
-                        className='tv-progress'
+                    <div
+                        className='tv-next-episode-timeline'
                         role='progressbar'
                         aria-valuemin={0}
                         aria-valuemax={100}
                         aria-valuenow={nextEpisodeProgress}
                     >
                         <span className='tv-progress-fill' style={{ width: `${nextEpisodeProgress}%` }} />
-                    </span>
+                    </div>
                 )}
-            </div>
-            <div className='tv-next-episode-content'>
-                <span className='tv-next-episode-label'>{translate('NextUp')}</span>
-                <h2>{getEpisodeTitle(nextUpItem)}</h2>
-                {nextUpItem.Overview && <p>{nextUpItem.Overview}</p>}
             </div>
         </article>
     ) : null;
@@ -166,45 +216,8 @@ export const TvDetailsView: FC<TvDetailsViewProps> = ({
     let content: React.ReactNode = null;
     if (isLoading) {
         content = <TvSkeletonList count={4} />;
-    } else if (seasons.length > 0) {
-        content = (
-            <>
-                {nextEpisode}
-                <h2 className='tv-details-section-heading'>{translate('HeaderSeasons')}</h2>
-                <div className='tv-series-seasons'>
-                    {seasons.map(season => {
-                        const label = season.Name ?? `${translate('Season')} ${season.IndexNumber ?? ''}`;
-                        const imageUrl = getImageUrl(season, 480);
-                        const episodeCount = season.ChildCount ?? season.RecursiveItemCount;
-
-                        return (
-                            <button
-                                type='button'
-                                key={season.Id}
-                                className='tv-series-season focusable'
-                                aria-label={label}
-                                data-season-id={season.Id}
-                                onClick={() => onSelectSeason(season)}
-                            >
-                                <span className='tv-series-season-image'>
-                                    {imageUrl && <img src={imageUrl} alt='' loading='lazy' decoding='async' />}
-                                    {!imageUrl && <span className='tv-series-season-fallback'>{label}</span>}
-                                </span>
-                                <span className='tv-series-season-content'>
-                                    <span className='tv-series-season-title'>{label}</span>
-                                    {season.Overview && <span className='tv-series-season-overview'>{season.Overview}</span>}
-                                    {episodeCount != null && <span className='tv-series-season-count'>{episodeCount} {translate('Episodes')}</span>}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
-            </>
-        );
     } else if (nextUpItem) {
         content = nextEpisode;
-    } else if (item?.Genres?.length) {
-        content = <p className='tv-details-genres'>{item.Genres.join(', ')}</p>;
     }
 
     const titleItem = series ?? item;
@@ -279,7 +292,7 @@ export const TvDetailsView: FC<TvDetailsViewProps> = ({
             );
         } else {
             pageContent = (
-                <div className='tv-rows-viewport tv-series-viewport'>
+                <div className='tv-rows-viewport tv-series-viewport tv-play-viewport'>
                     {content}
                 </div>
             );
@@ -289,7 +302,7 @@ export const TvDetailsView: FC<TvDetailsViewProps> = ({
     const pageContent = renderPageContent();
 
     return (
-        <div className={`tv-home tv-details tv-details-layout${hasDetails ? '' : ' tv-details-layout-generic'}`}>
+        <div ref={layoutRef} className={`tv-home tv-details tv-details-layout${hasDetails ? '' : ' tv-details-layout-generic'}`}>
             {loadedBackdropUrl && (
                 <div
                     className='tv-details-backdrop'
@@ -318,6 +331,7 @@ export const TvDetailsView: FC<TvDetailsViewProps> = ({
                     onOpenEpisodes={defaultSeason ? () => onSelectSeason(defaultSeason) : undefined}
                     onToggleFavorite={onToggleFavorite}
                     onTogglePlayed={onTogglePlayed}
+                    onShowMediaInfo={onShowMediaInfo}
                 />
             )}
             <section key={page} className='tv-series-browser' aria-label={item?.Name ?? undefined}>

@@ -19,6 +19,7 @@ import { getItemQuery } from 'hooks/useItem';
 import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import type { ItemDto } from 'types/base/models/item-dto';
+import Events from 'utils/events';
 
 import { TvDetailsView } from './TvDetailsView';
 import { TvSeasonView } from './TvSeasonView';
@@ -79,6 +80,15 @@ function openSubtitleEditor(playItem: ItemDto | undefined, routeServerId?: strin
     if (!serverId) return;
     void import('components/subtitleeditor/subtitleeditor').then(({ default: subtitleEditor }) => {
         subtitleEditor.show(playItem.Id!, serverId).catch(() => undefined);
+    }).catch(() => undefined);
+}
+
+function openMediaInfo(playItem: ItemDto | undefined, routeServerId?: string, currentServerId?: string) {
+    if (!playItem?.Id) return;
+    const serverId = playItem.ServerId ?? routeServerId ?? currentServerId;
+    if (!serverId) return;
+    void import('components/itemMediaInfo/itemMediaInfo').then(({ default: itemMediaInfo }) => {
+        itemMediaInfo.show(playItem.Id!, serverId).catch(() => undefined);
     }).catch(() => undefined);
 }
 
@@ -377,6 +387,23 @@ const TvDetails: FC<TvDetailsProps> = ({ mode = 'series' }) => {
         openSubtitleEditor(playItem, routeServerId, currentServerId);
     }, [ currentServerId, playItem, routeServerId ]);
 
+    const onShowMediaInfo = useCallback(() => {
+        openMediaInfo(playItem, routeServerId, currentServerId);
+    }, [ currentServerId, playItem, routeServerId ]);
+
+    useEffect(() => {
+        const onPlaybackStop = () => {
+            void queryClient.invalidateQueries({ queryKey: [ 'TvDetails' ] });
+            if (!userId) return;
+            void queryClient.invalidateQueries({ queryKey: [ 'User', userId, 'Items' ] });
+            void queryClient.invalidateQueries({ queryKey: [ 'User', userId, 'NextUp' ] });
+            void queryClient.invalidateQueries({ queryKey: [ 'User', userId, 'ResumeItems' ] });
+        };
+
+        Events.on(playbackManager, 'playbackstop', onPlaybackStop);
+        return () => Events.off(playbackManager, 'playbackstop', onPlaybackStop);
+    }, [ queryClient, userId ]);
+
     const canSearchSubtitles = canSearchForSubtitles(user, playItem);
 
     const onLoadMore = useCallback(() => {
@@ -445,6 +472,7 @@ const TvDetails: FC<TvDetailsProps> = ({ mode = 'series' }) => {
                     onShowMetadata={onShowMetadata}
                     onSearchSubtitles={onSearchSubtitles}
                     canSearchSubtitles={canSearchSubtitles}
+                    onShowMediaInfo={playItem ? onShowMediaInfo : undefined}
                     onToggleFavorite={onToggleFavorite}
                     onTogglePlayed={onTogglePlayed}
                 />

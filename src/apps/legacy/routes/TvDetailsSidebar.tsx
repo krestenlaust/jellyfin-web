@@ -2,7 +2,7 @@ import React, { memo } from 'react';
 
 import type { ItemDto } from 'types/base/models/item-dto';
 
-import { getTvItemTitle } from './tvDetailsModel';
+import { getTvEndsAt, getTvItemTitle } from './tvDetailsModel';
 import './tvHome.scss';
 import './tvDetails.scss';
 
@@ -33,8 +33,23 @@ interface TvDetailsSidebarProps {
     onSelectSeason?: (season: ItemDto) => void;
     onShowSeries?: () => void;
     onOpenEpisodes?: () => void;
+    onShowMediaInfo?: () => void;
     onToggleFavorite?: () => void;
     onTogglePlayed?: () => void;
+}
+
+function getEndsAtLabel(playItem: ItemDto | undefined, isSeasonMode: boolean, translate: (key: string) => string) {
+    if (isSeasonMode) return undefined;
+    const endsAt = getTvEndsAt(playItem);
+    return endsAt ? translate('EndsAtValue').replace('{0}', endsAt) : undefined;
+}
+
+function getFavoriteLabel(translate: (key: string) => string, isFavorite: boolean) {
+    return translate(isFavorite ? 'Favorite' : 'AddToFavorites');
+}
+
+function getPlayedLabel(translate: (key: string) => string, isPlayed: boolean) {
+    return translate(isPlayed ? 'MarkUnplayed' : 'MarkPlayed');
 }
 
 const TvDetailsSidebar = memo(function TvDetailsSidebarComponent({
@@ -56,6 +71,7 @@ const TvDetailsSidebar = memo(function TvDetailsSidebarComponent({
     onSelectSeason,
     onShowSeries,
     onOpenEpisodes,
+    onShowMediaInfo,
     onToggleFavorite,
     onTogglePlayed
 }: TvDetailsSidebarProps) {
@@ -67,7 +83,10 @@ const TvDetailsSidebar = memo(function TvDetailsSidebarComponent({
     const defaultPlayLabel = playItem?.UserData?.PlaybackPositionTicks ? translate('ButtonResume') : translate('Play');
     const playLabel = customPlayLabel ?? defaultPlayLabel;
     const genres = titleItem.Genres?.slice(0, 2).join(', ');
-    const hasUserActions = !isSeasonMode && Boolean((onToggleFavorite && canFavorite) || (onTogglePlayed && canMarkPlayed));
+    const metaSummary = [genres, getEndsAtLabel(playItem, isSeasonMode, translate)].filter(Boolean).join(' · ');
+    const favoriteLabel = getFavoriteLabel(translate, isFavorite);
+    const playedLabel = getPlayedLabel(translate, isPlayed);
+    const hasUserActions = !isSeasonMode && Boolean(onShowMediaInfo || (onToggleFavorite && canFavorite) || (onTogglePlayed && canMarkPlayed));
     let context: string | null | undefined;
     if (item?.Type === 'Episode') {
         context = item.SeasonName;
@@ -90,11 +109,55 @@ const TvDetailsSidebar = memo(function TvDetailsSidebarComponent({
                             <div className='tv-details-meta'>
                                 {titleItem.ProductionYear && <span>{titleItem.ProductionYear}</span>}
                                 {titleItem.OfficialRating && <span>{titleItem.OfficialRating}</span>}
-                                {titleItem.CommunityRating != null && <span>{titleItem.CommunityRating.toFixed(1)}</span>}
-                                {genres && <span>{genres}</span>}
+                                {titleItem.CommunityRating != null && (
+                                    <span className='tv-rating'>
+                                        <span className='material-icons tv-rating-star' aria-hidden='true'>star</span>
+                                        {titleItem.CommunityRating.toFixed(1)}
+                                    </span>
+                                )}
+                                {metaSummary && <span>{metaSummary}</span>}
                             </div>
                             {titleItem.Overview && <p className='tv-details-overview'>{titleItem.Overview}</p>}
                         </>
+                    )}
+                    {!isSeasonMode && hasUserActions && (
+                        <div className='tv-user-actions'>
+                            {onToggleFavorite && canFavorite && (
+                                <button
+                                    type='button'
+                                    className='tv-button-compact tv-icon-button noautofocus focusable'
+                                    aria-label={favoriteLabel}
+                                    title={favoriteLabel}
+                                    aria-pressed={isFavorite}
+                                    onClick={onToggleFavorite}
+                                >
+                                    <span className='material-icons' aria-hidden='true'>star</span>
+                                </button>
+                            )}
+                            {onTogglePlayed && canMarkPlayed && (
+                                <button
+                                    type='button'
+                                    className='tv-button-compact tv-icon-button noautofocus focusable'
+                                    aria-label={playedLabel}
+                                    title={playedLabel}
+                                    aria-pressed={isPlayed}
+                                    onClick={onTogglePlayed}
+                                >
+                                    <span className='material-icons' aria-hidden='true'>check</span>
+                                </button>
+                            )}
+                            {onShowMediaInfo && (
+                                <button
+                                    type='button'
+                                    className='tv-button-compact tv-icon-button noautofocus focusable'
+                                    aria-label={translate('MoreMediaInfo')}
+                                    title={translate('MoreMediaInfo')}
+                                    onClick={onShowMediaInfo}
+                                >
+                                    <span className='material-icons' aria-hidden='true'>info</span>
+                                </button>
+                            )}
+                        </div>
                     )}
                     {!isSeasonMode && (
                         <nav className='tv-details-nav' aria-label={translate('Menu')}>
@@ -156,30 +219,6 @@ const TvDetailsSidebar = memo(function TvDetailsSidebarComponent({
                                 </>
                             )}
                         </nav>
-                    )}
-                    {!isSeasonMode && hasUserActions && (
-                        <div className='tv-user-actions'>
-                            {onToggleFavorite && canFavorite && (
-                                <button
-                                    type='button'
-                                    className='tv-button-compact focusable'
-                                    aria-pressed={isFavorite}
-                                    onClick={onToggleFavorite}
-                                >
-                                    {isFavorite ? translate('Favorite') : translate('AddToFavorites')}
-                                </button>
-                            )}
-                            {onTogglePlayed && canMarkPlayed && (
-                                <button
-                                    type='button'
-                                    className='tv-button-compact focusable'
-                                    aria-pressed={isPlayed}
-                                    onClick={onTogglePlayed}
-                                >
-                                    {isPlayed ? translate('MarkUnplayed') : translate('MarkPlayed')}
-                                </button>
-                            )}
-                        </div>
                     )}
                     {isSeasonMode && (
                         <div className='tv-actions'>

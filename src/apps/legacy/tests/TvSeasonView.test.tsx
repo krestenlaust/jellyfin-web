@@ -103,4 +103,33 @@ describe('TvSeasonView', () => {
         expect(container.querySelectorAll('.tv-skeleton-list-item').length).toBeGreaterThan(0);
         expect(container.textContent).not.toContain('Loading');
     });
+
+    test('moves focus between the season rail and the first episode', () => {
+        render(<TvSeasonView { ...defaultProps } />);
+
+        const seasonOne = screen.getByRole('button', { name: /Season 1/ });
+        const firstEpisodeButton = screen.getByRole('button', { name: '1. First episode' });
+
+        seasonOne.focus();
+        fireEvent.keyDown(seasonOne, { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(firstEpisodeButton);
+
+        fireEvent.keyDown(firstEpisodeButton, { key: 'ArrowLeft' });
+        expect(document.activeElement).toBe(seasonOne);
+    });
+
+    test('marks watched episodes with a check badge', () => {
+        const watchedEpisode: ItemDto = {
+            ...firstEpisode,
+            Id: 'episode-3',
+            IndexNumber: 3,
+            Name: 'Watched episode',
+            UserData: { Key: 'episode-3', Played: true }
+        };
+        render(<TvSeasonView { ...defaultProps } episodes={[ firstEpisode, watchedEpisode ]} />);
+
+        expect(screen.getByRole('button', { name: '1. First episode' }).querySelector('.tv-episode-watched')).not.toBeInTheDocument();
+        const watchedButton = screen.getByRole('button', { name: '3. Watched episode' });
+        expect(watchedButton.querySelector('.tv-episode-watched .material-icons')).toHaveTextContent('check');
+    });
 });

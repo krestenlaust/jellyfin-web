@@ -6,7 +6,7 @@ import type { ItemDto } from 'types/base/models/item-dto';
 
 import { TvDetailsView } from '../routes/TvDetailsView';
 
-const series: ItemDto = { Id: 'series-1', Type: 'Series', Name: 'Series', Overview: 'Series overview' };
+const series: ItemDto = { Id: 'series-1', Type: 'Series', Name: 'Series', Overview: 'Series overview', CommunityRating: 8.4 };
 const season: ItemDto = {
     Id: 'season-1',
     Type: 'Season',
@@ -43,22 +43,18 @@ const defaultProps = {
 };
 
 describe('TvDetailsView series frontpage', () => {
-    test('shows a vertical season browser without an episode grid', () => {
-        const onSelectSeason = vi.fn();
-        const { container } = render(<TvDetailsView { ...defaultProps } onSelectSeason={onSelectSeason} />);
+    test('keeps the play page clear of season cards so the backdrop stays visible', () => {
+        const { container } = render(<TvDetailsView { ...defaultProps } />);
 
         expect(screen.getByRole('heading', { name: 'Series' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'PlayNext' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Season 1/ })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Season 2/ })).toBeInTheDocument();
-        expect(container.querySelector('.tv-detail-episode-grid')).not.toBeInTheDocument();
-        expect(container.querySelector('.tv-series-seasons')).toBeInTheDocument();
-        expect(container.querySelector('.tv-details-sidebar')).toBeInTheDocument();
-        expect(container.querySelector('.tv-series-viewport')).toBeInTheDocument();
+        const rating = screen.getByText('8.4').closest('.tv-rating');
+        expect(rating?.querySelector('.tv-rating-star')).toHaveTextContent('star');
+        expect(rating?.querySelector('.tv-rating-star')).toHaveAttribute('aria-hidden', 'true');
+        expect(container.querySelector('.tv-series-seasons')).not.toBeInTheDocument();
+        expect(container.querySelector('.tv-series-season')).not.toBeInTheDocument();
+        expect(container.querySelector('.tv-series-viewport')).toHaveClass('tv-play-viewport');
         expect(container.querySelector('.tv-hero')).not.toBeInTheDocument();
-
-        fireEvent.click(screen.getByRole('button', { name: /Season 1/ }));
-        expect(onSelectSeason).toHaveBeenCalledWith(season);
     });
 
     test('plays the selected next item from the left sidebar', () => {
@@ -79,6 +75,7 @@ describe('TvDetailsView series frontpage', () => {
         expect(screen.getByRole('heading', { name: '2. Next episode' })).toBeInTheDocument();
         expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
         expect(screen.getAllByRole('button', { name: 'PlayNext' })).toHaveLength(1);
+        expect(container.querySelector('.tv-next-episode-timeline')).toBeInTheDocument();
     });
 
     test('keeps movie playback controls in the left sidebar', () => {
@@ -292,5 +289,132 @@ describe('TvDetailsView series frontpage', () => {
         fireEvent.click(screen.getByRole('button', { name: 'HeaderCastAndCrew' }));
         fireEvent.click(screen.getByRole('button', { name: 'Alice Actor' }));
         expect(onShowMetadata).toHaveBeenCalledWith(expect.objectContaining({ Id: 'person-actor', Type: 'Person' }));
+    });
+
+    test('moves focus from the sidebar to the top of the content and back to the active page', () => {
+        const seriesWithMetadata: ItemDto = {
+            ...series,
+            GenreItems: [ { Id: 'genre-1', Name: 'Drama' } ],
+            Studios: [ { Id: 'studio-1', Name: 'Studio A' } ]
+        };
+        render(
+            <TvDetailsView
+                { ...defaultProps }
+                item={seriesWithMetadata}
+                series={seriesWithMetadata}
+                activePage='details'
+                onShowMetadata={vi.fn()}
+            />
+        );
+
+        const detailsButton = screen.getByRole('button', { name: 'Details' });
+        const genreButton = screen.getByRole('button', { name: 'Drama' });
+        const studioButton = screen.getByRole('button', { name: 'Studio A' });
+
+        detailsButton.focus();
+        fireEvent.keyDown(detailsButton, { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(genreButton);
+        expect(document.activeElement).not.toBe(studioButton);
+
+        fireEvent.keyDown(genreButton, { key: 'ArrowLeft' });
+        expect(document.activeElement).toBe(detailsButton);
+    });
+
+    test('enters the top of cast and crew from the sidebar', () => {
+        const seriesWithPeople: ItemDto = {
+            ...series,
+            People: [
+                { Id: 'person-1', Name: 'Alice Actor', Type: 'Actor' },
+                { Id: 'person-2', Name: 'Bob Actor', Type: 'Actor' }
+            ]
+        };
+        render(
+            <TvDetailsView
+                { ...defaultProps }
+                item={seriesWithPeople}
+                series={seriesWithPeople}
+                activePage='credits'
+                onShowMetadata={vi.fn()}
+            />
+        );
+
+        const creditsButton = screen.getByRole('button', { name: 'HeaderCastAndCrew' });
+        creditsButton.focus();
+        fireEvent.keyDown(creditsButton, { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Alice Actor' }));
+    });
+
+    test('navigates horizontally within wrapped season buttons and exits from the first item', () => {
+        const specials: ItemDto = { ...season, Id: 'season-0', Name: 'Specials', IndexNumber: 0 };
+        render(
+            <TvDetailsView
+                { ...defaultProps }
+                seasons={[ specials, season, secondSeason ]}
+                activePage='episodes'
+                onSelectSeason={vi.fn()}
+            />
+        );
+
+        const specialsButton = screen.getByRole('button', { name: 'Specials' });
+        const seasonOneButton = screen.getByRole('button', { name: /Season 1/ });
+        const seasonTwoButton = screen.getByRole('button', { name: /Season 2/ });
+
+        seasonTwoButton.focus();
+        fireEvent.keyDown(seasonTwoButton, { key: 'ArrowLeft' });
+        expect(document.activeElement).toBe(seasonOneButton);
+
+        seasonOneButton.focus();
+        fireEvent.keyDown(seasonOneButton, { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(seasonTwoButton);
+
+        specialsButton.focus();
+        fireEvent.keyDown(specialsButton, { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(seasonOneButton);
+
+        seasonTwoButton.focus();
+        fireEvent.keyDown(seasonTwoButton, { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(seasonTwoButton);
+
+        specialsButton.focus();
+        fireEvent.keyDown(specialsButton, { key: 'ArrowLeft' });
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Episodes' }));
+    });
+
+    test('opens media info from the sidebar info button', () => {
+        const onShowMediaInfo = vi.fn();
+        render(<TvDetailsView { ...defaultProps } onShowMediaInfo={onShowMediaInfo} />);
+
+        const infoButton = screen.getByRole('button', { name: 'MoreMediaInfo' });
+        expect(infoButton).toContainElement(infoButton.querySelector('.material-icons'));
+        expect(infoButton.textContent).toContain('info');
+        fireEvent.click(infoButton);
+        expect(onShowMediaInfo).toHaveBeenCalledTimes(1);
+    });
+
+    test('enters the episodes page on the first episode rather than the season selector', () => {
+        const episode: ItemDto = {
+            ...nextEpisode,
+            Id: 'episode-1',
+            IndexNumber: 1,
+            Name: 'First episode',
+            Overview: 'First overview'
+        };
+        render(
+            <TvDetailsView
+                { ...defaultProps }
+                episodes={[ episode ]}
+                selectedSeasonId={season.Id ?? undefined}
+                activePage='episodes'
+            />
+        );
+
+        const episodesButton = screen.getByRole('button', { name: 'Episodes' });
+        const firstEpisodeButton = screen.getByRole('button', { name: '1. First episode' });
+        const firstSeasonButton = screen.getByRole('button', { name: /Season 1/ });
+
+        episodesButton.focus();
+        fireEvent.keyDown(episodesButton, { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(firstEpisodeButton);
+        expect(document.activeElement).not.toBe(firstSeasonButton);
     });
 });

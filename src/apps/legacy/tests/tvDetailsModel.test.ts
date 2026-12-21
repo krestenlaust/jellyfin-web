@@ -3,10 +3,12 @@ import { describe, expect, test } from 'vitest';
 import type { ItemDto } from 'types/base/models/item-dto';
 
 import {
+    formatTvRuntime,
     getDefaultSeason,
     getEpisodeTitle,
     getRouteSeasonId,
     getSeriesId,
+    getTvEndsAt,
     sortEpisodes,
     TV_DETAILS_BATCH_SIZE
 } from '../routes/tvDetailsModel';
@@ -38,5 +40,20 @@ describe('TV details model', () => {
         expect(items.map(item => item.Id)).toEqual([ 'episode-1', 'episode-0' ]);
         expect(getEpisodeTitle(episode)).toBe('2. Episode');
         expect(TV_DETAILS_BATCH_SIZE).toBe(24);
+    });
+
+    test('formats runtime and estimates the end time from the remaining runtime', () => {
+        const now = new Date(2026, 0, 1, 20, 0, 0);
+        const movie: ItemDto = { ...episode, RunTimeTicks: 54000000000 };
+
+        expect(formatTvRuntime(movie.RunTimeTicks)).toBe('1h 30m');
+        expect(formatTvRuntime()).toBeUndefined();
+        expect(getTvEndsAt(movie, now)).toBe('21:30');
+        expect(getTvEndsAt({
+            ...movie,
+            RunTimeTicks: 36000000000,
+            UserData: { Key: 'episode-1', PlaybackPositionTicks: 18000000000 }
+        }, now)).toBe('20:30');
+        expect(getTvEndsAt(episode, now)).toBeUndefined();
     });
 });

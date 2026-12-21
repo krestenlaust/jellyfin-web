@@ -1,4 +1,4 @@
-import React, { type FC, memo } from 'react';
+import React, { type FC, memo, useEffect, useRef } from 'react';
 
 import type { ItemDto } from 'types/base/models/item-dto';
 
@@ -6,6 +6,7 @@ import { getTvProgress } from './tvHomeModel';
 import { getEpisodeTitle } from './tvDetailsModel';
 import TvDetailsSidebar from './TvDetailsSidebar';
 import { TvSkeletonList, TvSkeletonSidebar } from './TvSkeleton';
+import { focusElement, focusFirstFocusable, hasFocusableToLeftInPane } from './tvPaneNavigation';
 import './tvHome.scss';
 import './tvDetails.scss';
 
@@ -19,12 +20,13 @@ interface TvSeasonEpisodeProps {
 
 export const TvSeasonEpisode = memo(function TvSeasonEpisodeComponent({ episode, imageUrl, selected, onSelect, onPlay }: TvSeasonEpisodeProps) {
     const progress = getTvProgress(episode);
+    const played = episode.UserData?.Played === true;
     const title = getEpisodeTitle(episode);
 
     return (
         <button
             type='button'
-            className={`tv-season-episode focusable${selected ? ' selected' : ''}`}
+            className={`tv-season-episode focusable${selected ? ' selected' : ''}${played ? ' watched' : ''}`}
             aria-label={title ?? undefined}
             aria-pressed={selected}
             data-detail-episode-id={episode.Id}
@@ -34,6 +36,11 @@ export const TvSeasonEpisode = memo(function TvSeasonEpisodeComponent({ episode,
             <span className='tv-season-episode-image'>
                 {imageUrl && <img src={imageUrl} alt='' loading='lazy' decoding='async' />}
                 {!imageUrl && <span className='tv-season-episode-fallback'>{episode.Name}</span>}
+                {played && (
+                    <span className='tv-episode-watched' aria-hidden='true'>
+                        <span className='material-icons'>check</span>
+                    </span>
+                )}
                 {progress > 0 && (
                     <span
                         className='tv-progress'
@@ -91,7 +98,38 @@ export const TvSeasonView: FC<TvSeasonViewProps> = ({
 }) => {
     const selectedSeason = seasons.find(season => season.Id === selectedSeasonId);
     const visibleEpisodes = episodes.slice(0, visibleEpisodeCount);
+    const viewRef = useRef<HTMLDivElement>(null);
     let content: React.ReactNode = null;
+
+    useEffect(() => {
+        const view = viewRef.current;
+        if (!view) return;
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            const target = event.target as HTMLElement;
+
+            if (event.key === 'ArrowRight') {
+                if (!target.closest('.tv-details-sidebar')) return;
+                if (!focusFirstFocusable(view.querySelector<HTMLElement>('.tv-season-browser'))) return;
+            } else {
+                const browser = view.querySelector<HTMLElement>('.tv-season-browser');
+                if (!target.closest('.tv-season-browser') || !browser) return;
+                if (hasFocusableToLeftInPane(target, browser)) return;
+                const sidebar = view.querySelector<HTMLElement>('.tv-details-sidebar');
+                const railItem = sidebar?.querySelector<HTMLElement>('.tv-season-rail-item[aria-pressed="true"]')
+                    ?? sidebar?.querySelector<HTMLElement>('.tv-season-rail-item')
+                    ?? sidebar?.querySelector<HTMLElement>('.tv-button');
+                if (!focusElement(railItem)) return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+        };
+
+        view.addEventListener('keydown', onKeyDown);
+        return () => view.removeEventListener('keydown', onKeyDown);
+    }, []);
 
     if (isLoading) {
         content = <TvSkeletonList count={4} />;
@@ -126,7 +164,7 @@ export const TvSeasonView: FC<TvSeasonViewProps> = ({
     }
 
     return (
-        <div className={`tv-home tv-details tv-season-details${series ? '' : ' tv-season-details-generic'}`}>
+        <div ref={viewRef} className={`tv-home tv-details tv-season-details${series ? '' : ' tv-season-details-generic'}`}>
             {isLoading ? (
                 <TvSkeletonSidebar compact />
             ) : (series || item) && (

@@ -92,7 +92,7 @@
 
 .tv-key:focus {
     outline: 3px solid var(--tv-focus);
-    outline-offset: -3px;
+    outline-offset: 1px;
     color: #111;
     background: var(--tv-text);
 }
