@@ -1,3 +1,5 @@
+import layoutManager from 'components/layoutManager';
+
 import { LegacyRoute } from '../../../../components/router/LegacyRoute';
 
 export const LEGACY_USER_ROUTES: LegacyRoute[] = [
@@ -86,13 +88,15 @@ export const LEGACY_USER_ROUTES: LegacyRoute[] = [
             isNowPlayingBarEnabled: false,
             isThemeMediaSupported: true
         }
-    }, {
+    },
+    ...(!layoutManager.tv ? [{
         path: 'home',
         pageProps: {
             controller: 'home',
             view: 'home.html'
         }
-    }, {
+    }] : []),
+    {
         path: 'movies',
         pageProps: {
             controller: 'movies/moviesrecommended',

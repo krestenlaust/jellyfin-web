@@ -7,6 +7,8 @@ export interface PlayOptions {
     audioStreamIndex?: number
     /** Whether to play in fullscreen mode */
     fullscreen?: boolean
+    /** Whether to automatically include the next episode */
+    enableNextEpisodeAutoPlay?: boolean
     /** The IDs of the items to play, used when items are not passed directly */
     ids?: string[]
     /** Whether this is the first item in the play queue */

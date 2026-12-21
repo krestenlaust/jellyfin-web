@@ -289,6 +289,16 @@ function getItemHref(item, context) {
 }
 
 function toggleMainDrawer() {
+    if (layoutManager.tv) {
+        if (navDrawerElement?.classList.contains('tv-nav-open')) {
+            closeMainDrawer();
+        } else {
+            navDrawerElement?.classList.add('tv-nav-open');
+            navDrawerScrollContainer?.querySelector('.navMenuOption')?.focus();
+        }
+        return;
+    }
+
     if (navDrawerInstance.isVisible) {
         closeMainDrawer();
     } else {
@@ -307,10 +317,20 @@ function onMainDrawerOpened() {
 }
 
 function closeMainDrawer() {
+    if (layoutManager.tv) {
+        navDrawerElement?.classList.remove('tv-nav-open');
+        if (navDrawerElement?.contains(document.activeElement)
+            && document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+        }
+        return;
+    }
     navDrawerInstance.close();
 }
 
 function onMainDrawerSelect() {
+    if (layoutManager.tv) return;
+
     if (navDrawerInstance.isVisible) {
         onMainDrawerOpened();
     } else {
@@ -322,6 +342,10 @@ function refreshLibraryInfoInDrawer(user) {
     let html = '';
     html += '<div style="height:.5em;"></div>';
     html += `<a is="emby-linkbutton" class="navMenuOption lnkMediaFolder" href="#/home"><span class="material-icons navMenuOptionIcon home" aria-hidden="true"></span><span class="navMenuOptionText">${globalize.translate('Home')}</span></a>`;
+
+    if (layoutManager.tv) {
+        html += `<a is="emby-linkbutton" class="navMenuOption lnkMediaFolder" href="#/search"><span class="material-icons navMenuOptionIcon search" aria-hidden="true"></span><span class="navMenuOptionText">${globalize.translate('Search')}</span></a>`;
+    }
 
     // placeholder for custom menu links
     html += '<div class="customMenuOptions"></div>';

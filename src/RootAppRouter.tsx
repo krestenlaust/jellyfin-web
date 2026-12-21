@@ -48,6 +48,7 @@ function RootAppLayout() {
     const location = useLocation();
     const isNewLayoutPath = Object.values(DASHBOARD_APP_PATHS)
         .some(path => location.pathname.startsWith(`/${path}`));
+    const hideLegacyChrome = isNewLayoutPath;
 
     return (
         <ThemeProvider
@@ -55,8 +56,8 @@ function RootAppLayout() {
             defaultMode='dark'
             storageManager={ThemeStorageManager}
         >
-            <Backdrop />
-            <AppHeader isHidden={layoutManager.modern || isNewLayoutPath} />
+            {!hideLegacyChrome && <Backdrop />}
+            <AppHeader isHidden={layoutManager.modern || isNewLayoutPath || hideLegacyChrome} />
 
             <Outlet />
         </ThemeProvider>

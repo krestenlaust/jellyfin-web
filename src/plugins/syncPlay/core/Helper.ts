@@ -247,6 +247,11 @@ export function translateItemsForPlayback(
         }, queryOptions));
     } else if (firstItem.Type === 'Episode' && items.length === 1) {
         promise = new Promise<Nullable<BaseItemDtoQueryResult>>(function (resolve, reject) {
+            if (options.enableNextEpisodeAutoPlay === false) {
+                resolve(null);
+                return;
+            }
+
             void apiClient.getCurrentUser().then(function (user) {
                 if (!user.Configuration!.EnableNextEpisodeAutoPlay || !firstItem.SeriesId) {
                     resolve(null);

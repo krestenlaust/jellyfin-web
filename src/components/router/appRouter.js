@@ -58,6 +58,19 @@ class AppRouter {
     async back() {
         if (this.promiseShow) await this.promiseShow;
 
+        const params = new URLSearchParams(history.location.search);
+        const isSeasonOverlay = history.location.pathname === '/tvseason'
+            || (history.location.pathname === '/tvdetails' && params.has('seasonId'));
+        if (layoutManager.tv && isSeasonOverlay) {
+            const seriesId = params.get('seriesId')
+                ?? (history.location.pathname === '/tvdetails' ? params.get('id') : null);
+            if (seriesId) {
+                const serverId = params.get('serverId') ?? params.get('serverid');
+                const serverQuery = serverId ? `&serverId=${serverId}` : '';
+                return this.show(`tvdetails?id=${seriesId}${serverQuery}`, undefined, true);
+            }
+        }
+
         this.promiseShow = new Promise((resolve) => {
             const unlisten = history.listen(() => {
                 unlisten();
@@ -70,7 +83,7 @@ class AppRouter {
         return this.promiseShow;
     }
 
-    async show(path, options) {
+    async show(path, options, replace = false) {
         if (this.promiseShow) await this.promiseShow;
 
         // ensure the path does not start with '#' since the router adds this
@@ -89,7 +102,8 @@ class AppRouter {
         path = path.replace(this.baseUrl(), '');
 
         // can't use this with home right now due to the back menu
-        if (history.location.pathname === path && path !== '/home') {
+        const currentPath = history.location.pathname + history.location.search;
+        if (currentPath === path && path !== '/home') {
             loading.hide();
             return Promise.resolve();
         }
@@ -97,7 +111,13 @@ class AppRouter {
         this.promiseShow = new Promise((resolve) => {
             this.resolveOnNextShow = resolve;
             // Schedule a call to return the promise
-            setTimeout(() => history.push(path, options), 0);
+            setTimeout(() => {
+                if (replace) {
+                    history.replace(path, options);
+                } else {
+                    history.push(path, options);
+                }
+            }, 0);
         });
 
         return this.promiseShow;
@@ -111,6 +131,8 @@ class AppRouter {
             if (fullPath === this.lastPath) {
                 console.debug('[appRouter] path did not change, resolving promise');
                 this.onViewShow();
+            } else if (normalizedPath === this.lastPath.split('?')[0].replace(/^!/, '')) {
+                setTimeout(() => this.onViewShow(), 0);
             }
 
             this.lastPath = fullPath;
@@ -122,6 +144,13 @@ class AppRouter {
     }
 
     canGoBack(path = history.location.pathname) {
+        const params = new URLSearchParams(history.location.search);
+        const isSeasonOverlay = path === '/tvseason'
+            || (path === '/tvdetails' && params.has('seasonId'));
+        if (layoutManager.tv && isSeasonOverlay) {
+            return true;
+        }
+
         if (
             !document.querySelector('.dialogContainer')
             && START_PAGE_PATHS.includes(path)
@@ -240,6 +269,8 @@ class AppRouter {
         if (!options) {
             options = {};
         }
+        const detailsPath = layoutManager.tv ? 'tvdetails' : 'details';
+        const seasonPath = layoutManager.tv ? 'tvseason' : 'details';
 
         let url;
         // TODO: options will never be false. Replace condition with lodash's isEmpty()
@@ -485,8 +516,18 @@ class AppRouter {
 
         const contextSuffix = context ? '&context=' + context : '';
 
-        if (itemType == 'Series' || itemType == 'Season' || itemType == 'Episode') {
-            return '#/details?id=' + id + contextSuffix + '&serverId=' + serverId;
+        if (itemType == 'Series') {
+            return `#/${detailsPath}?id=${id}${contextSuffix}&serverId=${serverId}`;
+        }
+
+        if (itemType == 'Season' || itemType == 'Episode') {
+            if (layoutManager.tv) {
+                const seriesId = item.SeriesId ?? id;
+                const seasonId = item.Type === 'Season' ? id : item.SeasonId;
+                const seasonQuery = seasonId ? `&seasonId=${seasonId}` : '';
+                return `#/tvdetails?id=${seriesId}&serverId=${serverId}${seasonQuery}`;
+            }
+            return `#/${seasonPath}?id=${id}${contextSuffix}&serverId=${serverId}`;
         }
 
         if (item.IsFolder) {
@@ -497,7 +538,7 @@ class AppRouter {
             return '#';
         }
 
-        return '#/details?id=' + id + '&serverId=' + serverId;
+        return `#/${detailsPath}?id=${id}&serverId=${serverId}`;
     }
 
     showLocalLogin(serverId) {
