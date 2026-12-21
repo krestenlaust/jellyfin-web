@@ -85,7 +85,7 @@ export const TvSkeletonSidebar: FC<{ compact?: boolean }> = ({ compact = false }
 );
 
 export const TvSkeletonHome: FC = () => (
-    <div className='tv-home tv-skeleton-page' aria-hidden='true'>
+    <div className='tv-home tv-home-scroll tv-skeleton-page' aria-hidden='true'>
         <div className='tv-hero tv-hero-skeleton'>
             <TvSkeletonHero />
         </div>

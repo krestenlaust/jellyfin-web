@@ -137,6 +137,11 @@
     --tv-accent: #e5e5e5;
     --tv-focus: #fff;
     --tv-card-width: clamp(200px, 22vw, 380px);
+    --tv-card-height: calc(var(--tv-card-width) * 0.5625);
+    --tv-card-expanded-width: clamp(520px, 50vw, 1000px);
+    --tv-card-expand-ratio: 2.3;
+    --tv-card-expanded-height: calc(var(--tv-card-height) * var(--tv-card-expand-ratio));
+    --tv-card-expanded-rise: calc(var(--tv-card-expanded-height) - var(--tv-card-height));
 
     display: flex;
     flex-direction: column;
@@ -144,6 +149,16 @@
     min-height: 0;
     color: var(--tv-text);
     background: var(--tv-background);
+}
+
+.tv-home-scroll {
+    overflow: hidden;
+}
+
+.tv-home-content {
+    position: relative;
+    will-change: transform;
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tv-hero {
@@ -156,7 +171,17 @@
     min-height: 180px;
     overflow: hidden;
     isolation: isolate;
-    transition: margin-bottom 160ms ease-out;
+    transition: margin-bottom 160ms ease-out, opacity 180ms ease-out;
+}
+
+.tv-home-scroll .tv-hero {
+    flex: 0 0 auto;
+    height: clamp(260px, 46vh, 520px);
+    min-height: 220px;
+}
+
+.tv-home-row-focused .tv-hero {
+    opacity: 0;
 }
 
 .tv-hero[role='button'] {
@@ -334,6 +359,11 @@
     scrollbar-width: none;
 }
 
+.tv-home-scroll .tv-rows-viewport {
+    height: auto;
+    overflow: visible;
+}
+
 .tv-rows-viewport::-webkit-scrollbar {
     display: none;
 }
@@ -341,7 +371,7 @@
 .tv-rows {
     position: relative;
     z-index: 1;
-    padding: 0 0 9rem;
+    padding: 0 0 4rem;
 }
 
 .tv-home:not(.tv-details) .tv-hero-backdrop {
@@ -355,6 +385,10 @@
 .tv-row {
     margin-top: 1rem;
     animation: tv-row-in 260ms ease-out both;
+}
+
+.tv-row-neighbor {
+    filter: blur(1px) brightness(0.6);
 }
 
 .tv-row:nth-child(2) {
@@ -377,11 +411,15 @@
 }
 
 .tv-row-items {
+    position: relative;
+    z-index: 1;
     display: flex;
+    align-items: flex-start;
     gap: 0.75rem;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 0.2rem 3vw 0.4rem;
+    margin-top: calc(-1 * (var(--tv-card-expanded-rise) + 4px));
+    padding: calc(0.2rem + var(--tv-card-expanded-rise) + 4px) 3vw 1.8rem;
     scrollbar-width: none;
 }
 
@@ -390,8 +428,10 @@
 }
 
 .tv-card {
-    flex: 0 0 var(--tv-card-width);
-    min-width: var(--tv-card-width);
+    position: relative;
+    flex: 0 0 auto;
+    width: var(--tv-card-width);
+    height: var(--tv-card-height);
     padding: 0;
     border: 0;
     color: var(--tv-text);
@@ -399,9 +439,12 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
+    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tv-card:focus {
+    z-index: 2;
+    width: var(--tv-card-expanded-width);
     outline: none;
 }
 
@@ -410,17 +453,20 @@
 }
 
 .tv-card-image {
-    position: relative;
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
     display: block;
-    aspect-ratio: 16 / 9;
+    height: var(--tv-card-height);
     overflow: hidden;
     border-radius: 4px;
     background: var(--tv-surface);
-    transition: transform 160ms ease-out;
+    transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tv-card:focus .tv-card-image {
-    transform: scale(1.025);
+    height: var(--tv-card-expanded-height);
 }
 
 .tv-card-image::after {
@@ -453,6 +499,10 @@
 }
 
 .tv-card-title {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
     display: -webkit-box;
     min-height: 1.3em;
     overflow: hidden;
@@ -466,7 +516,100 @@
 }
 
 .tv-card:focus .tv-card-title {
-    color: var(--tv-focus);
+    display: none;
+}
+
+.tv-card-hero {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 0.2rem;
+    box-sizing: border-box;
+    padding: clamp(0.55rem, 1vw, 0.95rem);
+    overflow: hidden;
+    color: var(--tv-text);
+    text-align: left;
+    background:
+        linear-gradient(90deg, rgb(0 0 0 / 82%), rgb(0 0 0 / 22%) 72%),
+        linear-gradient(0deg, rgb(0 0 0 / 88%), transparent 68%);
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 160ms ease-out, transform 160ms ease-out;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.tv-card:focus .tv-card-hero {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+}
+
+.tv-card-hero-title {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: clamp(1rem, 1.45vw, 1.55rem);
+    font-weight: 700;
+    line-height: 1.12;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.tv-card-hero-status {
+    display: flex;
+    gap: 0.4rem;
+    overflow: hidden;
+    color: var(--tv-accent);
+    font-size: clamp(0.58rem, 0.7vw, 0.75rem);
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.tv-card .tv-card-hero-status span {
+    overflow: hidden;
+    min-width: 0;
+    text-overflow: ellipsis;
+}
+
+.tv-card .tv-card-hero-status span + span {
+    color: var(--tv-muted);
+    font-weight: 400;
+}
+
+.tv-card-hero-meta {
+    display: flex;
+    gap: 0.35rem;
+    overflow: hidden;
+    color: var(--tv-muted);
+    font-size: clamp(0.58rem, 0.72vw, 0.78rem);
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.tv-card .tv-card-hero .tv-card-hero-meta > span {
+    flex: 0 1 auto;
+    overflow: hidden;
+    min-width: 0;
+    text-overflow: ellipsis;
+}
+
+.tv-card .tv-card-hero .tv-card-hero-meta > span + span {
+    flex: 0 0 auto;
+    border-left: 1px solid var(--tv-muted);
+    padding-left: 0.35rem;
+}
+
+.tv-card-hero-overview {
+    display: -webkit-box;
+    overflow: hidden;
+    color: #d5d5db;
+    font-size: clamp(0.62rem, 0.8vw, 0.85rem);
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
 }
 
 .tv-progress {
@@ -524,8 +667,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .tv-home-content,
+    .tv-card,
     .tv-card-image,
-    .tv-card-title {
+    .tv-card-title,
+    .tv-card-hero {
         transition: none;
     }
 
@@ -535,6 +681,13 @@
     .tv-row {
         animation: none;
     }
+}
+
+.tv-row-items.tv-tape-snap .tv-card,
+.tv-row-items.tv-tape-snap .tv-card-image,
+.tv-row-items.tv-tape-snap .tv-card-title,
+.tv-row-items.tv-tape-snap .tv-card-hero {
+    transition: none;
 }
 
 @media (max-width: 700px) {
@@ -557,8 +710,11 @@
     }
 
     .tv-card {
-        flex-basis: 70vw;
-        min-width: 70vw;
+        width: 70vw;
+    }
+
+    .tv-card:focus {
+        width: min(90vw, var(--tv-card-expanded-width));
     }
 
     .tv-card-copy-end {

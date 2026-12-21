@@ -1,4 +1,4 @@
-import React, { type FC, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { type FC, memo, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ItemDto } from 'types/base/models/item-dto';
 
@@ -10,14 +10,48 @@ import './tvHome.scss';
 interface TvCardProps {
     card: TvHomeCard;
     imageUrl?: string;
-    onPreview: (card: TvHomeCard) => void;
     onSelect: (item: ItemDto) => void;
     copy: number;
     index: number;
     isCopyEnd: boolean;
+    showHeroContent: boolean;
 }
 
-const TvCard: FC<TvCardProps> = ({ card, imageUrl, onPreview, onSelect, copy, index, isCopyEnd }) => {
+const TvCardHeroContent: FC<{ card: TvHomeCard }> = ({ card }) => {
+    const nextUpItem = card.nextUpItem?.UserData?.Played ? undefined : card.nextUpItem;
+    const runtimeItem = nextUpItem ?? card.item;
+    const runtime = formatTvRuntime(runtimeItem?.RunTimeTicks);
+    const genres = card.item.Genres?.slice(0, 3).join(', ');
+    const episodeCount = card.item.Type === 'Series' ? card.item.RecursiveItemCount : undefined;
+    const nextEpisodeTitle = nextUpItem ? getEpisodeTitle(nextUpItem) : undefined;
+    const overview = nextUpItem?.Overview ?? card.item.Overview;
+
+    return (
+        <span className='tv-card-hero'>
+            <span className='tv-card-hero-title'>{card.item.Name}</span>
+            <span className='tv-card-hero-status'>
+                <span>{card.watched ? 'Watched' : 'Unplayed'}</span>
+                {nextEpisodeTitle && <span>NextUp: {nextEpisodeTitle}</span>}
+            </span>
+            <span className='tv-card-hero-meta'>
+                {card.item.ProductionYear && <span>{card.item.ProductionYear}</span>}
+                {card.item.OfficialRating && <span>{card.item.OfficialRating}</span>}
+                {card.item.CommunityRating != null && (
+                    <span className='tv-rating'>
+                        <span className='material-icons tv-rating-star' aria-hidden='true'>star</span>
+                        {card.item.CommunityRating.toFixed(1)}
+                    </span>
+                )}
+                {genres && <span>{genres}</span>}
+                {runtime && <span>{runtime}</span>}
+                {episodeCount != null && <span>{episodeCount} Episodes</span>}
+            </span>
+            {overview && <span className='tv-card-hero-overview'>{overview}</span>}
+        </span>
+    );
+};
+
+const TvCard: FC<TvCardProps> = ({ card, imageUrl, onSelect, copy, index, isCopyEnd, showHeroContent }) => {
     const progress = getTvProgress(card.progressItem ?? card.item);
     const title = card.item.Name;
     const isMiddleCopy = copy === TAPE_MIDDLE_COPY;
@@ -32,7 +66,6 @@ const TvCard: FC<TvCardProps> = ({ card, imageUrl, onPreview, onSelect, copy, in
             aria-hidden={isMiddleCopy ? undefined : true}
             aria-label={title ?? undefined}
             tabIndex={isMiddleCopy ? undefined : -1}
-            onFocus={() => onPreview(card)}
             onMouseDown={event => {
                 focusedOnMouseDown.current = document.activeElement === event.currentTarget;
             }}
@@ -47,6 +80,7 @@ const TvCard: FC<TvCardProps> = ({ card, imageUrl, onPreview, onSelect, copy, in
             <span className='tv-card-image'>
                 {imageUrl && <img src={imageUrl} alt='' loading='lazy' decoding='async' />}
                 {!imageUrl && <span className='tv-card-fallback'>{card.item.Name}</span>}
+                {showHeroContent && <TvCardHeroContent card={card} />}
                 {progress > 0 && (
                     <span
                         className='tv-progress'
@@ -68,7 +102,6 @@ interface TvRowProps {
     row: TvHomeRow;
     title: string;
     getImageUrl: (item: ItemDto, width: number) => string | undefined;
-    onPreview: (card: TvHomeCard) => void;
     onSelect: (item: ItemDto) => void;
 }
 
@@ -175,8 +208,14 @@ function focusElement(element: HTMLElement | null | undefined) {
 }
 
 function measureCycleWidth(rowItems: HTMLElement) {
-    const first = rowItems.querySelector<HTMLElement>('.tv-card[data-copy="0"]');
-    const next = rowItems.querySelector<HTMLElement>('.tv-card[data-copy="1"]');
+    const active = document.activeElement;
+    const activeCard = active instanceof HTMLElement && rowItems.contains(active) ?
+        active.closest<HTMLElement>('.tv-card') :
+        null;
+    const activeCopy = activeCard ? Number(activeCard.dataset.copy) : -1;
+    const firstCopy = activeCopy === 0 ? 1 : 0;
+    const first = rowItems.querySelector<HTMLElement>(`.tv-card[data-copy="${firstCopy}"][data-index="0"]`);
+    const next = rowItems.querySelector<HTMLElement>(`.tv-card[data-copy="${firstCopy + 1}"][data-index="0"]`);
     if (!first || !next) return 0;
     return next.getBoundingClientRect().left - first.getBoundingClientRect().left;
 }
@@ -211,8 +250,14 @@ function normalizeTape(rowItems: HTMLElement) {
     const copy = Number(activeCard.dataset.copy);
     if (!Number.isFinite(copy) || copy === TAPE_MIDDLE_COPY) return;
 
+    rowItems.classList.add('tv-tape-snap');
     rowItems.scrollLeft -= (copy - TAPE_MIDDLE_COPY) * cycleWidth;
     focusElement(getMiddleCard(rowItems, activeCard.dataset.index));
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => rowItems.classList.remove('tv-tape-snap'));
+    } else {
+        rowItems.classList.remove('tv-tape-snap');
+    }
 }
 
 function focusRowCard(row: HTMLElement, card: HTMLElement, direction: -1 | 1) {
@@ -275,7 +320,82 @@ function animateScroll(
     scrollAnimations.set(element, requestAnimationFrame(step));
 }
 
-const TvRow = memo(function TvRowComponent({ row, title, getImageUrl, onPreview, onSelect }: TvRowProps) {
+function getBaseCardWidth(
+    rowItems: HTMLElement,
+    activeCard: HTMLElement | null,
+    previousCard: HTMLElement | null
+) {
+    for (const candidate of rowItems.querySelectorAll<HTMLElement>('.tv-card')) {
+        if (candidate === activeCard || candidate === previousCard) continue;
+        const width = candidate.getBoundingClientRect().width;
+        if (width > 0) return width;
+    }
+    return 0;
+}
+
+function getFocusScrollLeft(
+    rowItems: HTMLElement,
+    card: HTMLElement,
+    itemCount: number,
+    activeCard: HTMLElement | null,
+    previousCard: HTMLElement | null
+) {
+    const baseWidth = getBaseCardWidth(rowItems, activeCard, previousCard);
+    if (baseWidth > 0) {
+        const gap = parseFloat(getComputedStyle(rowItems).columnGap || getComputedStyle(rowItems).gap) || 0;
+        const copyEnd = rowItems.querySelector<HTMLElement>('.tv-card-copy-end');
+        const copyEndMargin = copyEnd ? parseFloat(getComputedStyle(copyEnd).marginRight) || 0 : 0;
+        const cycleWidth = itemCount * baseWidth + itemCount * gap + copyEndMargin;
+        const copy = Number(card.dataset.copy) || 0;
+        const index = Number(card.dataset.index) || 0;
+        return copy * cycleWidth + index * (baseWidth + gap);
+    }
+
+    const cardRect = card.getBoundingClientRect();
+    const itemsRect = rowItems.getBoundingClientRect();
+    const paddingLeft = parseFloat(getComputedStyle(rowItems).paddingLeft) || 0;
+    return rowItems.scrollLeft + cardRect.left - itemsRect.left - paddingLeft;
+}
+
+function clearRowNeighbors(homeElement: HTMLElement) {
+    for (const element of homeElement.querySelectorAll('.tv-row-neighbor')) {
+        element.classList.remove('tv-row-neighbor');
+    }
+}
+
+function anchorCardInHome(homeElement: HTMLElement, card: HTMLElement) {
+    const content = homeElement.querySelector<HTMLElement>('.tv-home-content');
+    if (!content) return;
+
+    homeElement.classList.add('tv-home-row-focused');
+    clearRowNeighbors(homeElement);
+    const row = card.closest<HTMLElement>('.tv-row');
+    const previousRow = row?.previousElementSibling;
+    const nextRow = row?.nextElementSibling;
+    if (previousRow instanceof HTMLElement && previousRow.classList.contains('tv-row')) {
+        previousRow.classList.add('tv-row-neighbor');
+    }
+    if (nextRow instanceof HTMLElement && nextRow.classList.contains('tv-row')) {
+        nextRow.classList.add('tv-row-neighbor');
+    }
+    const apply = () => {
+        if (document.activeElement !== card) return;
+        const contentRect = content.getBoundingClientRect();
+        const cardRect = card.getBoundingClientRect();
+        const expandRatio = parseFloat(getComputedStyle(homeElement).getPropertyValue('--tv-card-expand-ratio')) || 1;
+        const anchorTop = Math.max(8, Math.min(20, window.innerHeight * 0.012));
+        const rise = cardRect.height * Math.max(0, expandRatio - 1);
+        const cardTop = cardRect.top - contentRect.top;
+        const offset = anchorTop - (cardTop - rise);
+        const transform = Math.abs(offset) < 0.5 ? '' : `translate3d(0, ${offset}px, 0)`;
+        if (content.style.transform === transform) return;
+        content.style.transform = transform;
+    };
+    apply();
+    requestAnimationFrame(apply);
+}
+
+const TvRow = memo(function TvRowComponent({ row, title, getImageUrl, onSelect }: TvRowProps) {
     const rowRef = useRef<HTMLElement>(null);
     const rowItemsRef = useRef<HTMLDivElement>(null);
     const imageUrls = useMemo(() => row.items.map(card => getImageUrl(card.item, 640)), [ getImageUrl, row.items ]);
@@ -295,27 +415,24 @@ const TvRow = memo(function TvRowComponent({ row, title, getImageUrl, onPreview,
 
     const onFocusCapture = (event: React.FocusEvent<HTMLElement>) => {
         const rowElement = rowRef.current;
-        const viewport = rowElement?.closest<HTMLElement>('.tv-rows-viewport');
-        if (!rowElement || !viewport) return;
+        if (!rowElement) return;
 
         const card = (event.target as HTMLElement).closest<HTMLElement>('.tv-card');
         const rowItems = rowElement.querySelector<HTMLElement>('.tv-row-items');
         if (card && rowItems) {
-            const cardRect = card.getBoundingClientRect();
-            const itemsRect = rowItems.getBoundingClientRect();
-            const paddingLeft = parseFloat(getComputedStyle(rowItems).paddingLeft) || 0;
-            animateScroll(
-                rowItems,
-                rowItems.scrollLeft + cardRect.left - itemsRect.left - paddingLeft,
-                undefined,
-                () => normalizeTape(rowItems)
-            );
+            const active = document.activeElement;
+            const activeCard = active instanceof HTMLElement && rowItems.contains(active) ?
+                active.closest<HTMLElement>('.tv-card') :
+                null;
+            const previousCard = event.relatedTarget instanceof HTMLElement ?
+                event.relatedTarget.closest<HTMLElement>('.tv-card') :
+                null;
+            const targetLeft = getFocusScrollLeft(rowItems, card, row.items.length, activeCard, previousCard);
+            animateScroll(rowItems, targetLeft, undefined, () => normalizeTape(rowItems));
         }
 
-        const rowRect = rowElement.getBoundingClientRect();
-        const viewportRect = viewport.getBoundingClientRect();
-        const marginTop = parseFloat(getComputedStyle(rowElement).marginTop) || 0;
-        animateScroll(viewport, undefined, viewport.scrollTop + rowRect.top - viewportRect.top - marginTop);
+        const viewport = rowElement.closest<HTMLElement>('.tv-home');
+        if (viewport && card) anchorCardInHome(viewport, card);
     };
 
     return (
@@ -324,16 +441,19 @@ const TvRow = memo(function TvRowComponent({ row, title, getImageUrl, onPreview,
             <div ref={rowItemsRef} className='tv-row-items focuscontainer-x' data-scroll-mode-x='custom'>
                 {copyIndices.map(copy => row.items.map((card, index) => {
                     const itemKey = card.item.Id ?? `${row.id}-${index}`;
+                    const showHeroContent = copy === TAPE_MIDDLE_COPY
+                        || (copy === 0 && index === row.items.length - 1)
+                        || (copy === TAPE_MIDDLE_COPY + 1 && index === 0);
                     return (
                         <TvCard
                             key={`${copy}-${itemKey}`}
                             card={card}
                             imageUrl={imageUrls[index]}
-                            onPreview={onPreview}
                             onSelect={onSelect}
                             copy={copy}
                             index={index}
                             isCopyEnd={index === row.items.length - 1}
+                            showHeroContent={showHeroContent}
                         />
                     );
                 }))}
@@ -406,7 +526,12 @@ function handleCardKeyDown(
     event.stopPropagation();
 
     if (nextRowIndex < 0) {
-        focusElement(rowsContainer.closest('.tv-home')?.querySelector<HTMLElement>('.tv-hero'));
+        const home = rowsContainer.closest<HTMLElement>('.tv-home');
+        focusElement(home?.querySelector<HTMLElement>('.tv-hero'));
+        const content = home?.querySelector<HTMLElement>('.tv-home-content');
+        if (content) content.style.transform = '';
+        home?.classList.remove('tv-home-row-focused');
+        if (home) clearRowNeighbors(home);
         return;
     }
     if (nextRowIndex >= rowElements.length) return;
@@ -428,49 +553,12 @@ export const TvHomeView: FC<TvHomeViewProps> = ({
     onSelect,
     translate
 }) => {
-    const [ previewCard, setPreviewCard ] = useState<TvHomeCard | undefined>(hero);
-    const preview = previewCard ?? hero;
+    const preview = hero;
     const nextUpItem = preview?.nextUpItem?.UserData?.Played ? undefined : preview?.nextUpItem;
     const previewImage = useMemo(
         () => preview ? getHeroImageUrl(preview, getImageUrl) : undefined,
         [ getImageUrl, preview ]
     );
-    const lastCardByRow = useRef(new Map<string, TvHomeCard>());
-
-    useEffect(() => {
-        if (!preview) return;
-        const rowIndex = rows.findIndex(row => row.items.includes(preview));
-        if (rowIndex < 0) return;
-
-        const row = rows[rowIndex];
-        lastCardByRow.current.set(row.id, preview);
-
-        const candidates: TvHomeCard[] = [];
-        if (row.items.length > 1) {
-            const index = row.items.indexOf(preview);
-            candidates.push(row.items[(index - 1 + row.items.length) % row.items.length]);
-            candidates.push(row.items[(index + 1) % row.items.length]);
-        }
-        for (const offset of [ -1, 1 ]) {
-            const adjacent = rows[rowIndex + offset];
-            if (!adjacent) continue;
-            const card = lastCardByRow.current.get(adjacent.id) ?? adjacent.items[0];
-            if (card) candidates.push(card);
-        }
-
-        for (const card of candidates) {
-            const url = getHeroImageUrl(card, getImageUrl);
-            if (url) void preloadHeroImage(url);
-        }
-    }, [ getImageUrl, preview, rows ]);
-
-    useEffect(() => {
-        setPreviewCard(hero);
-    }, [ hero ]);
-
-    const onPreview = useCallback((card: TvHomeCard) => {
-        setPreviewCard(card);
-    }, []);
 
     const homeRef = useRef<HTMLDivElement>(null);
     const lastFocusedCards = useRef(new Map<HTMLElement, HTMLElement>());
@@ -522,77 +610,84 @@ export const TvHomeView: FC<TvHomeViewProps> = ({
     const showSkeleton = isLoading && rows.length === 0;
 
     return (
-        <div ref={homeRef} className='tv-home'>
-            {showSkeleton && (
-                <>
-                    <div className='tv-hero tv-hero-skeleton'>
-                        <TvSkeletonHero />
-                    </div>
-                    <div className='tv-rows-viewport'>
-                        <div className='tv-rows'>
-                            {[ 0, 1, 2 ].map(index => (
-                                <TvSkeletonRow key={index} />
-                            ))}
+        <div ref={homeRef} className='tv-home tv-home-scroll'>
+            <div className='tv-home-content'>
+                {showSkeleton && (
+                    <>
+                        <div className='tv-hero tv-hero-skeleton'>
+                            <TvSkeletonHero />
+                        </div>
+                        <div className='tv-rows-viewport'>
+                            <div className='tv-rows'>
+                                {[ 0, 1, 2 ].map(index => (
+                                    <TvSkeletonRow key={index} />
+                                ))}
+                            </div>
+                        </div>
+                    </>
+                )}
+                {!showSkeleton && preview && (
+                    <div
+                        className='tv-hero focusable'
+                        data-preview-id={preview.item.Id}
+                        role='button'
+                        tabIndex={0}
+                        aria-label={preview.item.Name ?? undefined}
+                        onFocus={() => {
+                            homeRef.current?.classList.remove('tv-home-row-focused');
+                            if (homeRef.current) clearRowNeighbors(homeRef.current);
+                            const content = homeRef.current?.querySelector<HTMLElement>('.tv-home-content');
+                            if (content) content.style.transform = '';
+                        }}
+                        onClick={() => onSelect(preview.item)}
+                        onKeyDown={event => {
+                            if (event.key !== 'Enter' && event.key !== ' ') return;
+                            event.preventDefault();
+                            onSelect(preview.item);
+                        }}
+                    >
+                        {previewImage && <HeroBackdrop url={previewImage} />}
+                        <div className='tv-hero-content' aria-live='polite'>
+                            <h1>{preview.item.Name}</h1>
+                            <div className='tv-hero-status'>
+                                <span>{translate(preview.watched ? 'Watched' : 'Unplayed')}</span>
+                                {nextEpisodeTitle && <span>{translate('NextUp')}: {nextEpisodeTitle}</span>}
+                            </div>
+                            <div className='tv-hero-meta'>
+                                {preview.item.ProductionYear && <span>{preview.item.ProductionYear}</span>}
+                                {preview.item.OfficialRating && <span>{preview.item.OfficialRating}</span>}
+                                {preview.item.CommunityRating != null && (
+                                    <span className='tv-rating'>
+                                        <span className='material-icons tv-rating-star' aria-hidden='true'>star</span>
+                                        {preview.item.CommunityRating.toFixed(1)}
+                                    </span>
+                                )}
+                                {genres && <span>{genres}</span>}
+                                {runtime && <span>{runtime}</span>}
+                                {episodeCount != null && <span>{episodeCount} {translate('Episodes')}</span>}
+                            </div>
+                            <p>{overview ?? ''}</p>
                         </div>
                     </div>
-                </>
-            )}
-            {!showSkeleton && preview && (
-                <div
-                    className='tv-hero focusable'
-                    data-preview-id={preview.item.Id}
-                    role='button'
-                    tabIndex={0}
-                    aria-label={preview.item.Name ?? undefined}
-                    onClick={() => onSelect(preview.item)}
-                    onKeyDown={event => {
-                        if (event.key !== 'Enter' && event.key !== ' ') return;
-                        event.preventDefault();
-                        onSelect(preview.item);
-                    }}
-                >
-                    {previewImage && <HeroBackdrop url={previewImage} />}
-                    <div className='tv-hero-content' aria-live='polite'>
-                        <h1>{preview.item.Name}</h1>
-                        <div className='tv-hero-status'>
-                            <span>{translate(preview.watched ? 'Watched' : 'Unplayed')}</span>
-                            {nextEpisodeTitle && <span>{translate('NextUp')}: {nextEpisodeTitle}</span>}
-                        </div>
-                        <div className='tv-hero-meta'>
-                            {preview.item.ProductionYear && <span>{preview.item.ProductionYear}</span>}
-                            {preview.item.OfficialRating && <span>{preview.item.OfficialRating}</span>}
-                            {preview.item.CommunityRating != null && (
-                                <span className='tv-rating'>
-                                    <span className='material-icons tv-rating-star' aria-hidden='true'>star</span>
-                                    {preview.item.CommunityRating.toFixed(1)}
-                                </span>
-                            )}
-                            {genres && <span>{genres}</span>}
-                            {runtime && <span>{runtime}</span>}
-                            {episodeCount != null && <span>{episodeCount} {translate('Episodes')}</span>}
-                        </div>
-                        <p>{overview ?? ''}</p>
+                )}
+                {!showSkeleton && (
+                    <div className='tv-rows-viewport' data-scroll-mode-y='custom'>
+                        {rows.length > 0 ? (
+                            <div className='tv-rows'>
+                                {rows.map(row => (
+                                    <TvRow
+                                        key={row.id}
+                                        row={row}
+                                        title={row.title ?? (row.titleKey ? translate(row.titleKey) : '')}
+                                        getImageUrl={getImageUrl}
+                                        onSelect={onSelect}
+                                    />
+                                ))}
+                            </div>
+                        ) : <p className='tv-empty'>{translate('MessageNothingHere')}</p>}
                     </div>
-                </div>
-            )}
-            {!showSkeleton && (
-                <div className='tv-rows-viewport' data-scroll-mode-y='custom'>
-                    {rows.length > 0 ? (
-                        <div className='tv-rows'>
-                            {rows.map(row => (
-                                <TvRow
-                                    key={row.id}
-                                    row={row}
-                                    title={row.title ?? (row.titleKey ? translate(row.titleKey) : '')}
-                                    getImageUrl={getImageUrl}
-                                    onPreview={onPreview}
-                                    onSelect={onSelect}
-                                />
-                            ))}
-                        </div>
-                    ) : <p className='tv-empty'>{translate('MessageNothingHere')}</p>}
-                </div>
-            )}
+                )}
+            </div>
         </div>
     );
 };
