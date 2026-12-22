@@ -369,14 +369,9 @@ function anchorCardInHome(homeElement: HTMLElement, card: HTMLElement) {
 
     homeElement.classList.add('tv-home-row-focused');
     clearRowNeighbors(homeElement);
-    const row = card.closest<HTMLElement>('.tv-row');
-    const previousRow = row?.previousElementSibling;
-    const nextRow = row?.nextElementSibling;
+    const previousRow = card.closest<HTMLElement>('.tv-row')?.previousElementSibling;
     if (previousRow instanceof HTMLElement && previousRow.classList.contains('tv-row')) {
         previousRow.classList.add('tv-row-neighbor');
-    }
-    if (nextRow instanceof HTMLElement && nextRow.classList.contains('tv-row')) {
-        nextRow.classList.add('tv-row-neighbor');
     }
     const apply = () => {
         if (document.activeElement !== card) return;
