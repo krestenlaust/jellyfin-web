@@ -1,4 +1,4 @@
-import React, { type FC, memo, useEffect, useMemo, useRef, useState } from 'react';
+import React, { type FC, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ItemDto } from 'types/base/models/item-dto';
 
@@ -63,6 +63,7 @@ const TvCard: FC<TvCardProps> = ({ card, imageUrl, onSelect, copy, index, isCopy
             className={`tv-card focusable${isCopyEnd ? ' tv-card-copy-end' : ''}`}
             data-copy={copy}
             data-index={index}
+            data-item-id={card.item.Id}
             aria-hidden={isMiddleCopy ? undefined : true}
             aria-label={title ?? undefined}
             tabIndex={isMiddleCopy ? undefined : -1}
@@ -466,6 +467,8 @@ export interface TvHomeViewProps {
     translate: (key: string) => string;
 }
 
+let lastSelectedItemId: string | null | undefined;
+
 function isArrowKey(key: string) {
     return key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight';
 }
@@ -559,13 +562,22 @@ export const TvHomeView: FC<TvHomeViewProps> = ({
     const lastFocusedCards = useRef(new Map<HTMLElement, HTMLElement>());
     const initialFocusDone = useRef(false);
 
+    const handleSelect = useCallback((item: ItemDto) => {
+        lastSelectedItemId = item.Id;
+        onSelect(item);
+    }, [ onSelect ]);
+
     useEffect(() => {
         if (initialFocusDone.current) return;
         const homeElement = homeRef.current;
-        const firstCard = homeElement?.querySelector<HTMLElement>(`.tv-row .tv-card[data-copy="${TAPE_MIDDLE_COPY}"]`);
-        if (!firstCard) return;
+        if (!homeElement) return;
+        const cards = Array.from(homeElement.querySelectorAll<HTMLElement>(`.tv-row .tv-card[data-copy="${TAPE_MIDDLE_COPY}"]`));
+        const rememberedCard = lastSelectedItemId ? cards.find(card => card.dataset.itemId === lastSelectedItemId) : undefined;
+        const targetCard = rememberedCard ?? cards[0];
+        if (!targetCard) return;
         initialFocusDone.current = true;
-        focusElement(firstCard);
+        lastSelectedItemId = undefined;
+        focusElement(targetCard);
     }, [ rows ]);
 
     useEffect(() => {
@@ -634,11 +646,11 @@ export const TvHomeView: FC<TvHomeViewProps> = ({
                             const content = homeRef.current?.querySelector<HTMLElement>('.tv-home-content');
                             if (content) content.style.transform = '';
                         }}
-                        onClick={() => onSelect(preview.item)}
+                        onClick={() => handleSelect(preview.item)}
                         onKeyDown={event => {
                             if (event.key !== 'Enter' && event.key !== ' ') return;
                             event.preventDefault();
-                            onSelect(preview.item);
+                            handleSelect(preview.item);
                         }}
                     >
                         {previewImage && <HeroBackdrop url={previewImage} />}
@@ -675,7 +687,7 @@ export const TvHomeView: FC<TvHomeViewProps> = ({
                                         row={row}
                                         title={row.title ?? (row.titleKey ? translate(row.titleKey) : '')}
                                         getImageUrl={getImageUrl}
-                                        onSelect={onSelect}
+                                        onSelect={handleSelect}
                                     />
                                 ))}
                             </div>

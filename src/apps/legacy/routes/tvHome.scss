@@ -434,6 +434,7 @@
     overflow-y: hidden;
     margin-top: calc(-1 * (var(--tv-card-expanded-rise) + 4px));
     padding: calc(0.2rem + var(--tv-card-expanded-rise) + 4px) 3vw 1.8rem;
+    pointer-events: none;
     scrollbar-width: none;
 }
 
@@ -450,6 +451,7 @@
     border: 0;
     color: var(--tv-text);
     background: transparent;
+    pointer-events: auto;
     font: inherit;
     text-align: left;
     cursor: pointer;
