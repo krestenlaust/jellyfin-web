@@ -316,30 +316,17 @@ function animateDialogOpen(dlg) {
 
 function animateDialogClose(dlg, onAnimationFinish) {
     if (enableAnimation()) {
-        let animated = true;
+        const exitName = dlg.animationConfig.exit.name;
+        if (exitName === 'fadeout' || exitName === 'scaledown' || exitName === 'slidedown') {
+            // Listen before starting: a theme or reduced-motion rule can force a 0s duration,
+            // and then the animation ends before a listener attached afterwards can observe it.
+            dom.addEventListener(
+                dlg,
+                dom.whichAnimationEvent(),
+                getAnimationEndHandler(dlg, onAnimationFinish),
+                { once: true });
 
-        switch (dlg.animationConfig.exit.name) {
-            case 'fadeout':
-                dlg.style.animation = `fadeout ${dlg.animationConfig.exit.timing.duration}ms ease-out normal both`;
-                break;
-            case 'scaledown':
-                dlg.style.animation = `scaledown ${dlg.animationConfig.exit.timing.duration}ms ease-out normal both`;
-                break;
-            case 'slidedown':
-                dlg.style.animation = `slidedown ${dlg.animationConfig.exit.timing.duration}ms ease-out normal both`;
-                break;
-            default:
-                animated = false;
-                break;
-        }
-
-        dom.addEventListener(
-            dlg,
-            dom.whichAnimationEvent(),
-            getAnimationEndHandler(dlg, onAnimationFinish),
-            { once: true });
-
-        if (animated) {
+            dlg.style.animation = `${exitName} ${dlg.animationConfig.exit.timing.duration}ms ease-out normal both`;
             return;
         }
     }
