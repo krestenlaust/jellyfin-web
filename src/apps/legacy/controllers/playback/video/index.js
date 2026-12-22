@@ -1000,7 +1000,7 @@ export default function (view) {
                     stats: true,
                     suboffset: showSubOffset,
                     onOption: onSettingsOption
-                }).finally(() => {
+                }).catch(() => undefined).finally(() => {
                     resetIdle();
                 });
 
@@ -1073,7 +1073,7 @@ export default function (view) {
                 if (index !== currentIndex) {
                     playbackManager.setAudioStreamIndex(index, player);
                 }
-            }).finally(() => {
+            }).catch(() => undefined).finally(() => {
                 resetIdle();
             });
 
@@ -1121,6 +1121,7 @@ export default function (view) {
                 }
             }
         })
+            .catch(() => undefined)
             .finally(() => {
                 resetIdle();
             });
@@ -1200,7 +1201,7 @@ export default function (view) {
                 }
 
                 toggleSubtitleSync();
-            }).finally(() => {
+            }).catch(() => undefined).finally(() => {
                 resetIdle();
             });
 

@@ -51,7 +51,7 @@ function showQualityMenu(player, btn) {
                 maxBitrate: bitrate
             }, player);
         }
-    });
+    }).catch(() => undefined);
 }
 
 function showRepeatModeMenu(player, btn) {
@@ -83,7 +83,7 @@ function showRepeatModeMenu(player, btn) {
         if (mode) {
             playbackManager.setRepeatMode(mode, player);
         }
-    });
+    }).catch(() => undefined);
 }
 
 function getQualitySecondaryText(player) {
@@ -150,7 +150,7 @@ function showAspectRatioMenu(player, btn) {
         }
 
         return Promise.reject();
-    });
+    }).catch(() => undefined);
 }
 
 function showPlaybackRateMenu(player, btn) {
@@ -172,7 +172,7 @@ function showPlaybackRateMenu(player, btn) {
         }
 
         return Promise.reject();
-    });
+    }).catch(() => undefined);
 }
 
 function showWithUser(options, player, user) {
@@ -245,7 +245,7 @@ function showWithUser(options, player, user) {
         positionTo: options.positionTo
     }).then(function (id) {
         return handleSelectedOption(id, options, player);
-    });
+    }).catch(() => undefined);
 }
 
 export function show(options) {
