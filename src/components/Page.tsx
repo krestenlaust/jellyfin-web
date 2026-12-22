@@ -3,6 +3,7 @@ import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-ite
 import React, { type FC, type PropsWithChildren, type HTMLAttributes, useEffect, useRef, StrictMode } from 'react';
 
 import autoFocuser from 'components/autoFocuser';
+import layoutManager from 'components/layoutManager';
 import viewManager from 'components/viewManager/viewManager';
 
 type CustomPageProps = {
@@ -64,9 +65,34 @@ const Page: FC<PropsWithChildren<PageProps>> = ({
     }, [ element, isNowPlayingBarEnabled, isThemeMediaSupported ]);
 
     useEffect(() => {
-        if (shouldAutoFocus) {
-            autoFocuser.autoFocus(element.current);
-        }
+        if (!shouldAutoFocus) return;
+        const container = element.current;
+        if (!container) return;
+
+        let cancelled = false;
+        let attempts = 0;
+        let timer: number | undefined;
+
+        const tryFocus = () => {
+            if (cancelled || !container.isConnected) return;
+
+            autoFocuser.autoFocus(container);
+            if (container.contains(document.activeElement) || !layoutManager.tv) return;
+
+            // Retry while focus is unassigned or still stuck on the drawer that navigated here:
+            // the page could still be showing a skeleton, or the drawer item could still be visible.
+            const active = document.activeElement;
+            if (active && active !== document.body && !active.closest('.mainDrawer')) return;
+
+            attempts += 1;
+            if (attempts < 40) timer = window.setTimeout(tryFocus, 50);
+        };
+
+        tryFocus();
+        return () => {
+            cancelled = true;
+            if (timer !== undefined) window.clearTimeout(timer);
+        };
     }, [ shouldAutoFocus ]);
 
     return (
