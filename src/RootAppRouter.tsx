@@ -1,5 +1,5 @@
 import { ThemeProvider } from '@mui/material/styles';
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
     RouterProvider,
     createHashRouter,
@@ -49,6 +49,12 @@ function RootAppLayout() {
     const isNewLayoutPath = Object.values(DASHBOARD_APP_PATHS)
         .some(path => location.pathname.startsWith(`/${path}`));
     const hideLegacyChrome = isNewLayoutPath;
+    const isVideoOsd = location.pathname === '/video';
+
+    useEffect(() => {
+        document.body.classList.toggle('video-osd-active', isVideoOsd);
+        return () => document.body.classList.remove('video-osd-active');
+    }, [isVideoOsd]);
 
     return (
         <ThemeProvider
@@ -57,7 +63,7 @@ function RootAppLayout() {
             storageManager={ThemeStorageManager}
         >
             {!hideLegacyChrome && <Backdrop />}
-            <AppHeader isHidden={layoutManager.modern || isNewLayoutPath || hideLegacyChrome} />
+            <AppHeader isHidden={layoutManager.modern || isNewLayoutPath || hideLegacyChrome || (layoutManager.tv && isVideoOsd)} />
 
             <Outlet />
         </ThemeProvider>

@@ -140,6 +140,7 @@ const AppHeader: FC<AppHeaderParams> = ({
         if (!layoutManager.tv) return;
 
         const onKeyDown = (event: KeyboardEvent) => {
+            if (document.body.classList.contains('video-osd-active')) return;
             const active = document.activeElement as HTMLElement | null;
             if (!active) return;
             if (handleDrawerKeyDown(event, active, returnFocus)) return;
