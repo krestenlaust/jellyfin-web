@@ -42,12 +42,23 @@ interface TvSearchCardProps {
 }
 
 const TvSearchCard: FC<TvSearchCardProps> = memo(function TvSearchCardComponent({ item, imageUrl, onSelect }: TvSearchCardProps) {
+    const focusedOnMouseDown = useRef(false);
+
     return (
         <button
             type='button'
             className='tv-search-card focusable'
             aria-label={item.Name ?? undefined}
-            onClick={() => onSelect(item)}
+            onMouseDown={event => {
+                focusedOnMouseDown.current = document.activeElement === event.currentTarget;
+            }}
+            onClick={event => {
+                if (event.detail === 0 || focusedOnMouseDown.current) {
+                    onSelect(item);
+                    return;
+                }
+                event.currentTarget.focus({ preventScroll: true });
+            }}
         >
             <span className='tv-search-card-image'>
                 {imageUrl && <img src={imageUrl} alt='' loading='lazy' decoding='async' />}
