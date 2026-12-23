@@ -101,7 +101,7 @@ function reportPlayback(playbackManagerInstance, state, player, reportPlaylist, 
     // Notify that report has been sent
     reportPlaybackPromise.then(() => {
         Events.trigger(playbackManagerInstance, 'reportplayback', [true]);
-    });
+    }).catch(() => undefined);
 }
 
 function getPlaylistSync(playbackManagerInstance, player) {
