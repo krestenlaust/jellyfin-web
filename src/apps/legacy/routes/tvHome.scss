@@ -294,6 +294,7 @@
 .tv-hero-meta {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.5rem;
     min-height: 1.2em;
     margin-bottom: 0.35rem;
@@ -313,7 +314,7 @@
     gap: 0.2rem;
 }
 
-.tv-rating-star {
+.tv-rating .tv-rating-star {
     color: #00a4dc;
     font-size: 1rem;
     line-height: 1;
@@ -592,6 +593,7 @@
 
 .tv-card-hero-meta {
     display: flex;
+    align-items: center;
     gap: 0.35rem;
     overflow: hidden;
     color: var(--tv-muted);
