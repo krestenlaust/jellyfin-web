@@ -4,7 +4,7 @@ import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-field
 import { ItemSortBy } from '@jellyfin/sdk/lib/generated-client/models/item-sort-by';
 import { MediaType } from '@jellyfin/sdk/lib/generated-client/models/media-type';
 import { SortOrder } from '@jellyfin/sdk/lib/generated-client/models/sort-order';
-import React, { type FC, useCallback, useMemo } from 'react';
+import React, { type FC, useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { useItems } from 'apps/modern/features/libraries/hooks/api/useItems';
 import { useResumeItems } from 'apps/legacy/features/libraries/api/useResumeItems';
@@ -15,11 +15,14 @@ import { CardShape } from 'components/cardbuilder/utils/shape';
 import { getCardImageUrl } from 'components/cardbuilder/utils/url';
 import { appRouter } from 'components/router/appRouter';
 import { useApi } from 'hooks/useApi';
+import { getItemQuery } from 'hooks/useItem';
 import globalize from 'lib/globalize';
 import type { ItemDto } from 'types/base/models/item-dto';
+import { queryClient } from 'utils/query/queryClient';
 
 import { TvHomeView } from './TvHomeView';
 import { getTvHomeRows } from './tvHomeModel';
+import { getTvDetailsSeasonsQuery } from './tvDetailsQueries';
 
 const ROW_LIMIT = 12;
 const fields = [ ItemFields.Overview, ItemFields.PrimaryImageAspectRatio ];
@@ -129,6 +132,24 @@ const TvHome: FC = () => {
         appRouter.showItem(item, itemServerId, { serverId: itemServerId });
     }, [ serverId ]);
 
+    const prefetchTimer = useRef<number | undefined>(undefined);
+
+    const prefetchDetails = useCallback((itemId: string, itemType: string) => {
+        if (!api || !user?.Id) return;
+        const userId = user.Id;
+        void queryClient.query(getItemQuery(api, itemId, userId)).catch(() => undefined);
+        if (itemType !== 'Series') return;
+        void queryClient.query(getTvDetailsSeasonsQuery(api, itemId, userId, serverId)).catch(() => undefined);
+    }, [ api, serverId, user?.Id ]);
+
+    const onFocusItem = useCallback((itemId: string, itemType?: string) => {
+        window.clearTimeout(prefetchTimer.current);
+        if (itemType !== 'Series' && itemType !== 'Movie') return;
+        prefetchTimer.current = window.setTimeout(() => prefetchDetails(itemId, itemType), 200);
+    }, [ prefetchDetails ]);
+
+    useEffect(() => () => window.clearTimeout(prefetchTimer.current), []);
+
     const translate = useCallback((key: string) => globalize.translate(key), []);
 
     return (
@@ -144,6 +165,7 @@ const TvHome: FC = () => {
                 rows={rows}
                 getImageUrl={getImageUrl}
                 onSelect={onSelect}
+                onFocusItem={onFocusItem}
                 translate={translate}
             />
         </Page>

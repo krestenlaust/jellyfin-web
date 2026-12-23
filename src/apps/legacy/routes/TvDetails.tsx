@@ -1,13 +1,9 @@
-import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
-import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
 import type { BaseItemPerson } from '@jellyfin/sdk/lib/generated-client/models/base-item-person';
-import { getShowApi } from '@jellyfin/sdk/lib/utils/api/show-api';
 import { getUserDataApi } from '@jellyfin/sdk/lib/utils/api/user-data-api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { type FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import { getNextUpQuery } from 'apps/legacy/features/libraries/api/useNextUp';
 import Page from 'components/Page';
 import { CardShape } from 'components/cardbuilder/utils/shape';
 import { getCardImageUrl } from 'components/cardbuilder/utils/url';
@@ -31,9 +27,11 @@ import {
     sortEpisodes,
     TV_DETAILS_BATCH_SIZE
 } from './tvDetailsModel';
-
-const detailFields = [ ItemFields.Overview, ItemFields.PrimaryImageAspectRatio, ItemFields.ChildCount, ItemFields.MediaSources, ItemFields.People, ItemFields.Genres, ItemFields.Studios ];
-const detailImageTypes = [ ImageType.Primary, ImageType.Backdrop, ImageType.Thumb ];
+import {
+    getTvDetailsEpisodesQuery,
+    getTvDetailsNextUpQuery,
+    getTvDetailsSeasonsQuery
+} from './tvDetailsQueries';
 
 type TvDetailsMode = 'series' | 'season';
 
@@ -123,36 +121,10 @@ const TvDetails: FC<TvDetailsProps> = ({ mode = 'series' }) => {
     const seriesQuery = useQuery(getItemQuery(api, seriesId, userId));
     const series = item?.Type === 'Series' ? item : seriesQuery.data;
 
-    const nextUpQuery = useQuery({
-        ...getNextUpQuery(api, {
-            seriesId,
-            userId,
-            limit: 1,
-            fields: detailFields,
-            enableUserData: true,
-            enableImageTypes: detailImageTypes,
-            imageTypeLimit: 1,
-            enableTotalRecordCount: false
-        }),
-        enabled: Boolean(api && seriesId && userId)
-    });
+    const nextUpQuery = useQuery(getTvDetailsNextUpQuery(api, seriesId, userId));
     const nextUpItem = nextUpQuery.data?.Items?.[0];
 
-    const seasonsQuery = useQuery({
-        queryKey: [ 'TvDetails', 'Seasons', routeServerId, seriesId, userId ],
-        queryFn: async ({ signal }) => {
-            const response = await getShowApi(api!).getSeasons({
-                seriesId: seriesId!,
-                userId,
-                fields: detailFields,
-                enableUserData: true,
-                enableImageTypes: detailImageTypes,
-                imageTypeLimit: 1
-            }, { signal });
-            return response.data;
-        },
-        enabled: Boolean(api && seriesId && userId)
-    });
+    const seasonsQuery = useQuery(getTvDetailsSeasonsQuery(api, seriesId, userId, routeServerId));
     const seasons = useMemo(() => seasonsQuery.data?.Items ?? [], [ seasonsQuery.data ]);
     const routeSeasonId = searchParams.get('seasonId') ?? getRouteSeasonId(item);
     const defaultSeason = getDefaultSeason(seasons);
@@ -172,22 +144,15 @@ const TvDetails: FC<TvDetailsProps> = ({ mode = 'series' }) => {
     }, [ seriesRedirect ]);
 
     const episodesQuery = useQuery({
-        queryKey: [ 'TvDetails', 'Episodes', routeServerId, seriesId, activeSeasonId, userId ],
-        queryFn: async ({ signal }) => {
-            const response = await getShowApi(api!).getEpisodes({
-                seriesId: seriesId!,
-                seasonId: activeSeasonId,
-                userId,
-                fields: detailFields,
-                enableUserData: true,
-                enableImageTypes: detailImageTypes,
-                imageTypeLimit: 1
-            }, { signal });
-            return response.data;
-        },
+        ...getTvDetailsEpisodesQuery(api, seriesId, activeSeasonId, userId, routeServerId),
         enabled: explorerOpen && Boolean(api && seriesId && activeSeasonId && userId)
     });
     const episodes = useMemo(() => sortEpisodes(episodesQuery.data?.Items ?? []), [ episodesQuery.data ]);
+
+    useEffect(() => {
+        if (explorerOpen || !api || !seriesId || !activeSeasonId || !userId) return;
+        void queryClient.query(getTvDetailsEpisodesQuery(api, seriesId, activeSeasonId, userId, routeServerId)).catch(() => undefined);
+    }, [ activeSeasonId, api, explorerOpen, queryClient, routeServerId, seriesId, userId ]);
 
     const previousItemId = useRef(itemId);
     useEffect(() => {

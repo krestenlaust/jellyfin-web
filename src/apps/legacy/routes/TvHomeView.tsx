@@ -64,6 +64,7 @@ const TvCard: FC<TvCardProps> = ({ card, imageUrl, onSelect, copy, index, isCopy
             data-copy={copy}
             data-index={index}
             data-item-id={card.item.Id}
+            data-item-type={card.item.Type}
             aria-hidden={isMiddleCopy ? undefined : true}
             aria-label={title ?? undefined}
             tabIndex={isMiddleCopy ? undefined : -1}
@@ -464,6 +465,7 @@ export interface TvHomeViewProps {
     rows: TvHomeRow[];
     getImageUrl: (item: ItemDto, width: number) => string | undefined;
     onSelect: (item: ItemDto) => void;
+    onFocusItem?: (itemId: string, itemType?: string) => void;
     translate: (key: string) => string;
 }
 
@@ -549,6 +551,7 @@ export const TvHomeView: FC<TvHomeViewProps> = ({
     rows,
     getImageUrl,
     onSelect,
+    onFocusItem,
     translate
 }) => {
     const preview = hero;
@@ -561,6 +564,11 @@ export const TvHomeView: FC<TvHomeViewProps> = ({
     const homeRef = useRef<HTMLDivElement>(null);
     const lastFocusedCards = useRef(new Map<HTMLElement, HTMLElement>());
     const initialFocusDone = useRef(false);
+    const onFocusItemRef = useRef(onFocusItem);
+
+    useEffect(() => {
+        onFocusItemRef.current = onFocusItem;
+    }, [ onFocusItem ]);
 
     const handleSelect = useCallback((item: ItemDto) => {
         lastSelectedItemId = item.Id;
@@ -587,7 +595,10 @@ export const TvHomeView: FC<TvHomeViewProps> = ({
         const handleFocusIn = (event: FocusEvent) => {
             const card = (event.target as HTMLElement).closest<HTMLElement>('.tv-card');
             const row = card?.closest<HTMLElement>('.tv-row');
-            if (card && row) lastFocusedCards.current.set(row, canonicalCard(card));
+            if (card && row) {
+                lastFocusedCards.current.set(row, canonicalCard(card));
+                if (card.dataset.itemId) onFocusItemRef.current?.(card.dataset.itemId, card.dataset.itemType);
+            }
         };
 
         const handleKeyDown = (event: KeyboardEvent) => {
@@ -645,6 +656,7 @@ export const TvHomeView: FC<TvHomeViewProps> = ({
                             if (homeRef.current) clearRowNeighbors(homeRef.current);
                             const content = homeRef.current?.querySelector<HTMLElement>('.tv-home-content');
                             if (content) content.style.transform = '';
+                            if (preview.item.Id) onFocusItemRef.current?.(preview.item.Id, preview.item.Type);
                         }}
                         onClick={() => handleSelect(preview.item)}
                         onKeyDown={event => {
