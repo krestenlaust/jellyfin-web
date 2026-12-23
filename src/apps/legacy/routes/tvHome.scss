@@ -172,7 +172,7 @@
 .tv-home-content {
     position: relative;
     will-change: transform;
-    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tv-hero {
@@ -185,7 +185,7 @@
     min-height: 180px;
     overflow: hidden;
     isolation: isolate;
-    transition: margin-bottom 160ms ease-out, opacity 180ms ease-out;
+    transition: margin-bottom 120ms ease-out, opacity 120ms ease-out;
 }
 
 .tv-home-scroll .tv-hero {
@@ -389,20 +389,20 @@
 }
 
 .tv-home:not(.tv-details) .tv-hero-backdrop {
-    animation: tv-home-backdrop-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: tv-home-backdrop-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .tv-home:not(.tv-details) .tv-hero-content {
-    animation: tv-fade-in 220ms ease-out both;
+    animation: tv-fade-in 160ms ease-out both;
 }
 
 .tv-row {
     margin-top: 1rem;
-    animation: tv-row-in 260ms ease-out both;
+    animation: tv-row-in 200ms ease-out both;
 }
 
 .tv-row-neighbor {
-    filter: blur(1px) brightness(0.6);
+    opacity: 0.5;
 }
 
 .tv-row:nth-child(2) {
@@ -455,7 +455,6 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tv-card:focus {
@@ -478,7 +477,6 @@
     overflow: hidden;
     border-radius: 4px;
     background: var(--tv-surface);
-    transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tv-card:focus .tv-card-image {
@@ -551,15 +549,12 @@
         linear-gradient(90deg, rgb(0 0 0 / 82%), rgb(0 0 0 / 22%) 72%),
         linear-gradient(0deg, rgb(0 0 0 / 88%), transparent 68%);
     opacity: 0;
-    transform: translateY(4px);
-    transition: opacity 160ms ease-out, transform 160ms ease-out;
     visibility: hidden;
     pointer-events: none;
 }
 
 .tv-card:focus .tv-card-hero {
     opacity: 1;
-    transform: none;
     visibility: visible;
 }
 

@@ -302,13 +302,11 @@ function animateScroll(
     }
 
     const start = performance.now();
-    const duration = 240;
+    const duration = 160;
 
     const step = (now: number) => {
         const progress = Math.min(1, (now - start) / duration);
-        const eased = progress < 0.5 ?
-            4 * progress * progress * progress :
-            1 - Math.pow(-2 * progress + 2, 3) / 2;
+        const eased = 1 - Math.pow(1 - progress, 3);
         element.scrollLeft = currentLeft + (targetLeft - currentLeft) * eased;
         element.scrollTop = currentTop + (targetTop - currentTop) * eased;
         if (progress < 1) {
@@ -359,6 +357,21 @@ function getFocusScrollLeft(
     return rowItems.scrollLeft + cardRect.left - itemsRect.left - paddingLeft;
 }
 
+const CARD_IMAGE_PRELOAD_COUNT = 2;
+
+function preloadCardImages(rowItems: HTMLElement, card: HTMLElement) {
+    const cards = rowItems.querySelectorAll<HTMLElement>(`.tv-card[data-copy="${TAPE_MIDDLE_COPY}"]`);
+    const count = cards.length;
+    if (!count) return;
+    const currentIndex = Number(card.dataset.index);
+    const startIndex = Number.isFinite(currentIndex) ? currentIndex : 0;
+    for (let offset = 0; offset <= Math.min(CARD_IMAGE_PRELOAD_COUNT, count - 1); offset++) {
+        const image = cards[(startIndex + offset) % count].querySelector<HTMLImageElement>('img');
+        if (!image || image.loading === 'eager') continue;
+        image.loading = 'eager';
+    }
+}
+
 function clearRowNeighbors(homeElement: HTMLElement) {
     for (const element of homeElement.querySelectorAll('.tv-row-neighbor')) {
         element.classList.remove('tv-row-neighbor');
@@ -404,11 +417,29 @@ const TvRow = memo(function TvRowComponent({ row, title, getImageUrl, onSelect }
     useEffect(() => {
         const rowItems = rowItemsRef.current;
         if (!rowItems) return;
+        const active = document.activeElement;
+        const activeCard = active instanceof HTMLElement && rowItems.contains(active) ?
+            active.closest<HTMLElement>('.tv-card') : null;
+        if (activeCard) {
+            const targetLeft = getFocusScrollLeft(rowItems, activeCard, row.items.length, activeCard, null);
+            animateScroll(rowItems, targetLeft, undefined, () => normalizeTape(rowItems));
+            const viewport = rowRef.current?.closest<HTMLElement>('.tv-home');
+            if (viewport) anchorCardInHome(viewport, activeCard);
+            return;
+        }
         const cycleWidth = measureCycleWidth(rowItems);
         if (cycleWidth > 0 && rowItems.scrollLeft === 0) {
             rowItems.scrollLeft = TAPE_MIDDLE_COPY * cycleWidth;
         }
     }, [ row.id, row.items.length ]);
+
+    useEffect(() => {
+        const rowItems = rowItemsRef.current;
+        const active = document.activeElement;
+        if (!rowItems || !(active instanceof HTMLElement) || !rowItems.contains(active)) return;
+        const activeCard = active.closest<HTMLElement>('.tv-card');
+        if (activeCard) preloadCardImages(rowItems, activeCard);
+    }, [ imageUrls ]);
 
     const onFocusCapture = (event: React.FocusEvent<HTMLElement>) => {
         const rowElement = rowRef.current;
@@ -426,6 +457,7 @@ const TvRow = memo(function TvRowComponent({ row, title, getImageUrl, onSelect }
                 null;
             const targetLeft = getFocusScrollLeft(rowItems, card, row.items.length, activeCard, previousCard);
             animateScroll(rowItems, targetLeft, undefined, () => normalizeTape(rowItems));
+            preloadCardImages(rowItems, card);
         }
 
         const viewport = rowElement.closest<HTMLElement>('.tv-home');
