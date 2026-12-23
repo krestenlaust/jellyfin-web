@@ -43,8 +43,9 @@ const TvDetailsInfoPage: FC<TvDetailsInfoPageProps> = ({ item, onSelectMetadata,
         { key: 'directors', titleKey: 'Director', type: 'Person', entries: directors },
         { key: 'writers', titleKey: 'Writers', type: 'Person', entries: writers }
     ].filter(section => section.entries.some(entry => entry.Name)) as MetadataSection[];
+    const overview = item.Overview?.trim();
 
-    if (sections.length === 0) {
+    if (sections.length === 0 && !overview) {
         return (
             <div className='tv-details-info-page'>
                 <h2 className='tv-page-heading'>{translate('Details')}</h2>
@@ -56,6 +57,12 @@ const TvDetailsInfoPage: FC<TvDetailsInfoPageProps> = ({ item, onSelectMetadata,
     return (
         <div className='tv-details-info-page'>
             <h2 className='tv-page-heading'>{translate('Details')}</h2>
+            {overview && (
+                <section className='tv-details-info-section'>
+                    <h3>{translate('Overview')}</h3>
+                    <p className='tv-details-info-overview'>{overview}</p>
+                </section>
+            )}
             {sections.map(section => (
                 <section key={section.key} className='tv-details-info-section'>
                     <h3>{translate(section.titleKey)}</h3>

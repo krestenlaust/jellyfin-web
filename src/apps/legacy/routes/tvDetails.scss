@@ -710,6 +710,15 @@
     text-transform: uppercase;
 }
 
+.tv-details-info-overview {
+    max-width: 75ch;
+    margin: 0;
+    color: #d5d5db;
+    font-size: clamp(0.95rem, 1.05vw, 1.1rem);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
 .tv-details-info-links {
     display: flex;
     flex-wrap: wrap;
