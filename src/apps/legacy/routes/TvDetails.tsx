@@ -122,7 +122,7 @@ const TvDetails: FC<TvDetailsProps> = ({ mode = 'series' }) => {
     const series = item?.Type === 'Series' ? item : seriesQuery.data;
 
     const nextUpQuery = useQuery(getTvDetailsNextUpQuery(api, seriesId, userId));
-    const nextUpItem = nextUpQuery.data?.Items?.[0];
+    const nextUpItem = seriesId ? nextUpQuery.data?.Items?.[0] : undefined;
 
     const seasonsQuery = useQuery(getTvDetailsSeasonsQuery(api, seriesId, userId, routeServerId));
     const seasons = useMemo(() => seasonsQuery.data?.Items ?? [], [ seasonsQuery.data ]);
